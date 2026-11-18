@@ -6,7 +6,10 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
+import com.viscript_recipe.ViScriptRecipe;
+import com.viscript_recipe.compat.lychee.LycheeRecipeFactory;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
@@ -17,8 +20,8 @@ import java.nio.ByteBuffer;
 import java.util.*;
 
 /**
- * 增量重载通过 RPC 传输 {@link CompoundTag}；配方仍使用已注册的原版 Codec，
- * 以保留可选配方序列化器原有的网络协议。
+ * 增量重载通过 RPC 传输 {@link CompoundTag}；普通配方使用已注册的网络序列化器，
+ * Lychee 配方单独走其网络协议，以保留 {@code preventSync} 动作的过滤语义。
  */
 public record RecipeDeltaSnapshot(
         long baseRevision,
@@ -63,7 +66,11 @@ public record RecipeDeltaSnapshot(
         for (var holder : upsertedRecipes) {
             var entry = new CompoundTag();
             entry.putString("id", holder.getId().toString());
-            entry.put("recipe", encode(RECIPE_CODEC, holder, "recipe " + holder.getId()));
+            var serializerId = BuiltInRegistries.RECIPE_SERIALIZER.getKey(holder.getSerializer());
+            if (ViScriptRecipe.isModLoaded("lychee") && serializerId != null && serializerId.getNamespace().equals("lychee")) {
+                // Lychee 的网络 Codec 会过滤 preventSync 动作，不能用持久化 Codec 直接发送。
+                entry.putByteArray("lychee_stream", LycheeRecipeFactory.encodeForSync(holder));
+            } else entry.put("recipe", encodeRecipe(holder));
             upserted.add(entry);
         }
         root.put("upserted", upserted);
@@ -88,7 +95,15 @@ public record RecipeDeltaSnapshot(
         for (var tag : root.getList("upserted", Tag.TAG_COMPOUND)) {
             var entry = (CompoundTag) tag;
             var id = new ResourceLocation(entry.getString("id"));
-            var recipe = decode(RECIPE_CODEC, entry.get("recipe"), "recipe " + id);
+            Recipe<?> recipe;
+            if (entry.contains("lychee_stream", Tag.TAG_BYTE_ARRAY)) {
+                if (!ViScriptRecipe.isModLoaded("lychee")) {
+                    continue;
+                }
+                recipe = LycheeRecipeFactory.decodeForSync(id, entry.getByteArray("lychee_stream"));
+            } else {
+                recipe = decode(RECIPE_CODEC, entry.get("recipe"), "recipe " + id);
+            }
             upserted.add(recipe);
         }
 

@@ -119,6 +119,9 @@ dependencies {
     modCompileOnly "maven.modrinth:kaleidoscope-cookery:${kaleidoscope_cookery_version}"
     //森罗物语：酒馆
     modCompileOnly "maven.modrinth:kaleidoscopetavern:${kaleidoscope_tavern_version}"
+    // Lychee 原生配方、条件、后置动作及 JEI 展示。
+    modCompileOnly "maven.modrinth:lychee:${lychee_version}"
+    modCompileOnly "maven.modrinth:kiwi:${kiwi_version}"
 
     //must
 //    implementation "maven.modrinth:advanced-loot-info:${advanced_loot_info_version}"
