@@ -15,6 +15,7 @@ import com.viscript_recipe.compat.create.canvas.SequencedAssemblyCanvas;
 import com.viscript_recipe.data.*;
 import com.viscript_recipe.gui.canvas.RecipeCanvas;
 import com.viscript_recipe.gui.editor.RecipeEditorUi;
+import com.viscript_recipe.gui.editor.RecipeIdHint;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -125,9 +126,7 @@ public class PropertiesView extends View {
                 }).setId("recipe_entry_enabled"),
                 RecipeEditorUi.fieldGroup("viscript_recipe.config.entry.recipe_id",
                         RecipeEditorUi.resourceLocationField(entry.getRecipeId(), entry::setRecipeId).setId("recipe_entry_id")),
-                RecipeEditorUi.fieldGroup("viscript_recipe.config.entry.operation",
-                        RecipeEditorUi.selector(List.of(RecipeOperation.values()),
-                                entry.getOperation(), RecipeOperation::displayName, entry::setOperation).setId("recipe_entry_operation"))
+                new RecipeIdHint(navigationView.getProject(), entry)
         );
         if (workBenchView.supportsNotification()) {
             content.addChild(RecipeCanvas.switchField("viscript_recipe.config.recipe.show_notification",

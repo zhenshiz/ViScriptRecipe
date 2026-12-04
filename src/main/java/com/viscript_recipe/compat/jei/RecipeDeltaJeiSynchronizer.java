@@ -250,7 +250,7 @@ public final class RecipeDeltaJeiSynchronizer {
         );
     }
 
-    private static ResourceLocation canonicalRecipeId(ResourceLocation displayedId) {
+    static ResourceLocation canonicalRecipeId(ResourceLocation displayedId) {
         if (!ViScriptRecipe.MOD_ID.equals(displayedId.getNamespace())
                 || !displayedId.getPath().startsWith(SYNTHETIC_PREFIX)) {
             return displayedId;

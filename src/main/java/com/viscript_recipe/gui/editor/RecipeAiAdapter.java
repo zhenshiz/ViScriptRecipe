@@ -2,6 +2,7 @@ package com.viscript_recipe.gui.editor;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.configurator.EditAction;
 import com.lowdragmc.lowdraglib2.editor.project.IProject;
 import com.viscript_lib.gui.ai.AiEditorAdapter;
@@ -27,15 +28,18 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
                 including item stacks {id, count, components}, ingredient kinds and enum values. Do not guess fields.
                 put_recipe creates or updates by recipe_id; omit type to keep it. data recursively merges object
                 fields and replaces arrays. Existing fields omitted from data are preserved. Changing type resets
-                that recipe's data to the new type's defaults. operation ADD/REPLACE/REMOVE means runtime recipe
-                registration behavior; delete_recipe removes the entry from this editing file. set_file edits
+                that recipe's data to the new type's defaults. Recipes are upserted by ID at reload.
+                File-level removal rules run first. Read section=removal_rules for zero-based indices. put_removal_rule
+                appends a rule or edits its index. Conditions in a rule are ANDed, rules are ORed. Input and output
+                accept an item ID or #item_tag. type means the serializer ID. delete_removal_rule removes one rule.
+                delete_recipe removes an entry from this editing file. set_file edits
                 pack_id and recipe_namespace. Registered mod integrations use the same type/template workflow.
                 Only local project data is edited. Saving, exporting and uploading are the player's menu actions.
                 """;
     }
 
     @Override
-    public JsonObject readSchema() { return AiStructuredData.readSchema("recipes (default) or types (registered recipe types and data templates)."); }
+    public JsonObject readSchema() { return AiStructuredData.readSchema("recipes (default), removal_rules or types (registered recipe types and data templates)."); }
 
     @Override
     public JsonObject describe(IProject project, int offset, int limit) { return describe(project, new JsonObject(), offset, limit); }
@@ -62,11 +66,16 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
             row.addProperty("recipe_id", entry.getRecipeId().toString());
             row.addProperty("type", entry.getType().toString());
             row.addProperty("enabled", entry.isEnabled());
-            row.addProperty("operation", entry.getOperation().name());
             var type = RecipeEditorTypes.require(entry.getType());
             row.addProperty("editable", type.aiSupport().editable());
             row.add("data", type.aiSupport().read(type, entry.getData()));
             rows.add(row);
+        } else if (section.equals("removal_rules")) {
+            for (int i = 0; i < file.getRemovalRules().size(); i++) {
+                var row = AiStructuredData.read(file.getRemovalRules().get(i));
+                row.addProperty("index", i);
+                rows.add(row);
+            }
         } else throw new IllegalArgumentException("Unknown recipe section: " + section);
         var result = AiStructuredData.page(rows, arguments, offset, limit);
         result.addProperty("pack_id", file.getPackId());
@@ -86,10 +95,6 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
         RecipeEditorTypes.all().forEach(t -> types.add(t.id().toString()));
         type.add("enum", types);
         AiJson.property(put, "enabled", "boolean", "Whether this entry is enabled.");
-        var mode = AiJson.property(put, "operation", "string", "Runtime registration behavior.");
-        var modes = new JsonArray();
-        for (var value : RecipeOperation.values()) modes.add(value.name());
-        mode.add("enum", modes);
         AiJson.property(put, "data", "object", "Partial fields using the exact JSON template returned for this type; objects merge, arrays replace.");
         AiJson.required(put, "op", "recipe_id");
         variants.add(put);
@@ -97,6 +102,18 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
         AiJson.property(remove, "recipe_id", "string", "Entry to delete from this file.");
         AiJson.required(remove, "op", "recipe_id");
         variants.add(remove);
+        var putRule = operation("put_removal_rule");
+        AiJson.property(putRule, "index", "integer", "Zero-based index from removal_rules. Omit to append.").addProperty("minimum", 0);
+        AiJson.property(putRule, "enabled", "boolean", "Enable this rule on reload.");
+        var conditions = AiJson.property(putRule, "conditions", "array", "All conditions must match. Supplying this field replaces the condition list.");
+        var condition = AiStructuredData.schema(new RecipeRemovalRule.Condition());
+        AiJson.required(condition, "kind", "value");
+        conditions.add("items", condition);
+        variants.add(putRule);
+        var deleteRule = operation("delete_removal_rule");
+        AiJson.property(deleteRule, "index", "integer", "Zero-based index from removal_rules.").addProperty("minimum", 0);
+        AiJson.required(deleteRule, "op", "index");
+        variants.add(deleteRule);
         var file = operation("set_file");
         AiJson.property(file, "pack_id", "string", "Recipe pack ID.");
         AiJson.property(file, "recipe_namespace", "string", "Valid resource namespace for exported recipes.");
@@ -137,6 +154,10 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
                 }
                 continue;
             }
+            if (kind.equals("put_removal_rule") || kind.equals("delete_removal_rule")) {
+                changes.add(editRule(file, op, kind.equals("delete_removal_rule")));
+                continue;
+            }
             var id = ResourceLocation.parse(AiJson.string(op, "recipe_id"));
             var matches = file.getEntries().stream().filter(e -> e.getRecipeId().equals(id)).toList();
             if (matches.size() > 1) throw new IllegalArgumentException("Ambiguous duplicate recipe ID: " + id);
@@ -150,7 +171,7 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
                 file.getEntries().remove(entry);
                 changes.add(change(id.toString(), before, "∅"));
             } else if (kind.equals("put_recipe")) {
-                AiJson.keys(op, "op", "recipe_id", "type", "enabled", "operation", "data");
+                AiJson.keys(op, "op", "recipe_id", "type", "enabled", "data");
                 if (entry == null) {
                     if (!op.has("type")) throw new IllegalArgumentException("New recipe requires type");
                     entry = new RecipeEntry().setRecipeId(id); file.getEntries().add(entry);
@@ -165,20 +186,50 @@ public final class RecipeAiAdapter implements AiEditorAdapter {
                     }
                 }
                 if (op.has("enabled")) entry.setEnabled(AiJson.bool(op, "enabled"));
-                if (op.has("operation")) entry.setOperation(RecipeOperation.valueOf(AiJson.string(op, "operation")));
                 var type = RecipeEditorTypes.require(entry.getType());
                 if (!type.aiSupport().editable()) throw new IllegalArgumentException("AI editing is disabled for recipe type: " + type.id());
                 if (op.has("data")) type.aiSupport().update(type, entry.getData(), op.getAsJsonObject("data"));
-                if (entry.isEnabled() && entry.getOperation() != RecipeOperation.REMOVE) type.aiSupport().validate(type, entry.getData());
+                if (entry.isEnabled()) type.aiSupport().validate(type, entry.getData());
                 changes.add(change(id.toString(), before, describeEntry(entry)));
             } else throw new IllegalArgumentException("Unknown recipe operation: " + kind);
         }
         return changes;
     }
 
+    private static String editRule(RecipeFile file, JsonObject op, boolean delete) {
+        var rules = file.getRemovalRules();
+        if (delete && !op.has("index")) throw new IllegalArgumentException("Missing removal rule index");
+        int index = AiJson.integer(op, "index", rules.size(), 0, rules.size() - 1);
+        var label = "removal_rules[" + index + "]";
+        if (delete) {
+            AiJson.keys(op, "op", "index");
+            return change(label, AiStructuredData.read(rules.remove(index)).toString(), "∅");
+        }
+        AiJson.keys(op, "op", "index", "enabled", "conditions");
+        boolean append = index == rules.size();
+        var rule = append ? new RecipeRemovalRule() : rules.get(index);
+        var before = append ? "∅" : AiStructuredData.read(rule).toString();
+        if (op.has("enabled")) rule.setEnabled(AiJson.bool(op, "enabled"));
+        if (op.has("conditions")) {
+            if (!op.get("conditions").isJsonArray()) throw new IllegalArgumentException("Expected conditions array");
+            var conditions = new ArrayList<RecipeRemovalRule.Condition>();
+            for (var raw : op.getAsJsonArray("conditions")) {
+                var row = raw.getAsJsonObject();
+                AiJson.keys(row, "kind", "value", "negated");
+                var kind = RecipeRemovalRule.Kind.valueOf(AiJson.string(row, "kind").toUpperCase(java.util.Locale.ROOT));
+                conditions.add(new RecipeRemovalRule.Condition().setKind(kind).setValue(AiJson.string(row, "value"))
+                        .setNegated(row.has("negated") && AiJson.bool(row, "negated")));
+            }
+            rule.setConditions(conditions);
+        }
+        if (rule.isEnabled()) rule.compile(Platform.getFrozenRegistry(), null);
+        if (append) rules.add(rule);
+        return change(label, before, AiStructuredData.read(rule).toString());
+    }
+
     private static String describeEntry(RecipeEntry entry) {
         var type = RecipeEditorTypes.require(entry.getType());
-        return entry.getType() + " / " + entry.getOperation() + " / " + entry.isEnabled() + " / " + type.aiSupport().read(type, entry.getData());
+        return entry.getType() + " / " + entry.isEnabled() + " / " + type.aiSupport().read(type, entry.getData());
     }
     private static String change(String field, Object before, Object after) { return Component.translatable("viscript_recipe.ai.change", field, before, after).getString(); }
 

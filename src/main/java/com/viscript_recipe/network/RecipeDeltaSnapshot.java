@@ -25,12 +25,19 @@ public record RecipeDeltaSnapshot(
         long revision,
         boolean baseline,
         boolean showcaseOnly,
+        boolean jeiEditorButton,
         List<ResourceLocation> removedRecipeIds,
         List<RecipeHolder<?>> upsertedRecipes,
         Map<ResourceLocation, ResourceLocation> managedEditorTypes,
         Map<ResourceLocation, ResourceLocation> recipeTypeHints
 ) {
     public static final int PROTOCOL_VERSION = 1;
+
+    public RecipeDeltaSnapshot(long baseRevision, long revision, boolean baseline, boolean showcaseOnly,
+                               List<ResourceLocation> removedRecipeIds, List<RecipeHolder<?>> upsertedRecipes,
+                               Map<ResourceLocation, ResourceLocation> managedEditorTypes, Map<ResourceLocation, ResourceLocation> recipeTypeHints) {
+        this(baseRevision, revision, baseline, showcaseOnly, false, removedRecipeIds, upsertedRecipes, managedEditorTypes, recipeTypeHints);
+    }
 
     public RecipeDeltaSnapshot {
         removedRecipeIds = List.copyOf(removedRecipeIds);
@@ -54,6 +61,7 @@ public record RecipeDeltaSnapshot(
         root.putLong("revision", revision);
         root.putBoolean("baseline", baseline);
         root.putBoolean("showcase_only", showcaseOnly);
+        root.putBoolean("jei_editor_button", jeiEditorButton);
 
         var removed = new ListTag();
         removedRecipeIds.forEach(id -> removed.add(StringTag.valueOf(id.toString())));
@@ -108,6 +116,7 @@ public record RecipeDeltaSnapshot(
                 root.getLong("revision"),
                 root.getBoolean("baseline"),
                 root.getBoolean("showcase_only"),
+                root.getBoolean("jei_editor_button"),
                 removed,
                 upserted,
                 decodeResourceLocationMap(root.getList("managed_editor_types", Tag.TAG_COMPOUND), "editor_type"),

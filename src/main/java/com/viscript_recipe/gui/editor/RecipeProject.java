@@ -9,6 +9,7 @@ import com.viscript_recipe.data.RecipeFile;
 import com.viscript_recipe.gui.views.NavigationView;
 import com.viscript_recipe.gui.views.PropertiesView;
 import com.viscript_recipe.gui.views.WorkBenchView;
+import com.viscript_recipe.recipe.RecipeAssetPaths;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.core.HolderLookup;
@@ -34,6 +35,7 @@ public class RecipeProject implements IRuntimeFileProject {
     private WorkBenchView workbenchView;
     @Nullable
     private PropertiesView propertiesView;
+    @Getter
     private boolean aiPreviewing;
     @Getter
     private boolean showDisabledRecipesOnly;
@@ -85,6 +87,17 @@ public class RecipeProject implements IRuntimeFileProject {
         if (propertiesView != null) propertiesView.setAiPreviewing(previewing);
     }
 
+    String previewPath() {
+        if (editor == null || editor.getCurrentProjectFile() == null) return "";
+        var root = RecipeAssetPaths.recipeDirectory().toAbsolutePath().normalize();
+        var path = editor.getCurrentProjectFile().toPath().toAbsolutePath().normalize();
+        return path.startsWith(root) ? root.relativize(path).toString().replace('\\', '/') : "";
+    }
+
+    void refreshRecipeProperties() {
+        if (navigationView != null) navigationView.refreshPropertiesView();
+    }
+
     @Override
     public ProjectType getProjectType() {
         return RecipeProjectType.TYPE;
@@ -100,7 +113,7 @@ public class RecipeProject implements IRuntimeFileProject {
         navigationView.saveCanvas();
     }
 
-    void selectEntry(RecipeEntry entry) {
+    public void selectEntry(RecipeEntry entry) {
         if (navigationView == null || !recipeFile.getEntries().contains(entry)) return;
         navigationView.selectEntry(entry);
     }

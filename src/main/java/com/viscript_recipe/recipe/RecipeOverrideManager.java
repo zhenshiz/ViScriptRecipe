@@ -4,7 +4,7 @@ import com.viscript_recipe.Config;
 import com.viscript_recipe.ViScriptRecipe;
 import com.viscript_recipe.data.RecipeEntry;
 import com.viscript_recipe.data.RecipeEditorTypes;
-import com.viscript_recipe.data.RecipeOperation;
+import net.neoforged.neoforge.common.conditions.ICondition;
 import com.viscript_recipe.network.RecipeDeltaSnapshot;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,10 +33,15 @@ public final class RecipeOverrideManager {
     }
 
     public static ApplyResult apply(RecipeManager recipeManager, HolderLookup.Provider provider, @Nullable ResourceManager resourceManager) {
+        return apply(recipeManager, provider, resourceManager, null);
+    }
+
+    public static ApplyResult apply(RecipeManager recipeManager, HolderLookup.Provider provider,
+                                    @Nullable ResourceManager resourceManager, @Nullable ICondition.IContext reloadTags) {
         synchronized (LOCK) {
             var state = stateFor(recipeManager);
             state.baseRecipes = snapshot(recipeManager.getRecipes());
-            return applyOverrides(recipeManager, provider, state, resourceManager);
+            return applyOverrides(recipeManager, provider, state, resourceManager, reloadTags);
         }
     }
 
@@ -50,7 +55,7 @@ public final class RecipeOverrideManager {
             if (state.baseRecipes == null) {
                 state.baseRecipes = snapshot(recipeManager.getRecipes());
             }
-            var result = applyOverrides(recipeManager, provider, state, resourceManager);
+            var result = applyOverrides(recipeManager, provider, state, resourceManager, null);
             RecipeCompatibility.afterServerReload(recipeManager);
             return result;
         }
@@ -72,10 +77,10 @@ public final class RecipeOverrideManager {
             }
 
             var oldRecipes = snapshot(recipeManager.getRecipes());
-            var oldManagedRecipeTypes = new LinkedHashMap<>(state.managedRecipeTypes);
+            var previouslyModified = state.modifiedIds();
             var oldShowcaseOnly = state.showcaseOnly;
             var baseRevision = state.revision;
-            var result = applyOverrides(recipeManager, provider, state, resourceManager);
+            var result = applyOverrides(recipeManager, provider, state, resourceManager, null);
             RecipeCompatibility.afterServerReload(recipeManager);
 
             RecipeDeltaSnapshot delta;
@@ -86,7 +91,7 @@ public final class RecipeOverrideManager {
                         recipeManager,
                         state,
                         oldRecipes,
-                        oldManagedRecipeTypes
+                        previouslyModified
                 );
             } catch (RuntimeException | LinkageError e) {
                 ViScriptRecipe.LOGGER.warn("Failed to encode recipe delta; falling back to a full recipe sync", e);
@@ -121,6 +126,7 @@ public final class RecipeOverrideManager {
                     state.revision,
                     true,
                     state.showcaseOnly,
+                    state.jeiEditorButton,
                     List.of(),
                     List.of(),
                     state.managedRecipeTypes,
@@ -149,7 +155,8 @@ public final class RecipeOverrideManager {
             RecipeManager recipeManager,
             HolderLookup.Provider provider,
             ManagerState state,
-            @Nullable ResourceManager resourceManager
+            @Nullable ResourceManager resourceManager,
+            @Nullable ICondition.IContext reloadTags
     ) {
         var base = state.baseRecipes == null
                 ? new LinkedHashMap<ResourceLocation, RecipeHolder<?>>()
@@ -157,8 +164,9 @@ public final class RecipeOverrideManager {
         var loadedFiles = RecipeFileLoader.loadAll(provider);
         boolean showcaseOnly = Config.SHOWCASE_ONLY_VISCRIPT_RECIPES.get();
         var recipes = showcaseOnly ? new LinkedHashMap<ResourceLocation, RecipeHolder<?>>() : new LinkedHashMap<>(base);
-        var appliedRecipeTypes = new LinkedHashMap<ResourceLocation, ResourceLocation>();
+        var changesByFile = new TreeMap<String, Map<ResourceLocation, RecipeHolder<?>>>();
         var managedRecipeTypes = new LinkedHashMap<ResourceLocation, ResourceLocation>();
+        var sourceEntries = new HashMap<ResourceLocation, Map<String, Integer>>();
 
         int entries = 0;
         int enabled = 0;
@@ -170,7 +178,38 @@ public final class RecipeOverrideManager {
             if (file == null) {
                 continue;
             }
-            for (var entry : file.getEntries()) {
+            var changes = new LinkedHashMap<ResourceLocation, RecipeHolder<?>>();
+            changesByFile.put(loaded.relativePath(), changes);
+            for (var rule : file.getRemovalRules()) {
+                entries++;
+                if (!rule.isEnabled()) {
+                    skipped++;
+                    continue;
+                }
+                enabled++;
+                try {
+                    var matches = rule.compile(provider, reloadTags);
+                    boolean matched = false;
+                    for (var holder : recipes.values()) {
+                        if (matches.test(holder)) {
+                            changes.put(holder.id(), null);
+                            matched = true;
+                        }
+                    }
+                    if (matched) applied++;
+                    else skipped++;
+                } catch (IllegalArgumentException error) {
+                    ViScriptRecipe.LOGGER.warn("Skipping removal rule in {}: {}", loaded.relativePath(), error.getMessage());
+                    failed++;
+                }
+            }
+            // 同一文件内的各条规则都匹配文件写入前的配方集合。
+            changes.keySet().forEach(id -> {
+                recipes.remove(id);
+                managedRecipeTypes.remove(id);
+            });
+            for (int index = 0; index < file.getEntries().size(); index++) {
+                var entry = file.getEntries().get(index);
                 entries++;
                 if (!entry.isEnabled()) {
                     skipped++;
@@ -182,12 +221,15 @@ public final class RecipeOverrideManager {
                         entry,
                         provider,
                         recipes,
-                        appliedRecipeTypes,
                         managedRecipeTypes,
-                        showcaseOnly
+                        changes
                 );
                 switch (entryResult) {
-                    case APPLIED -> applied++;
+                    case APPLIED -> {
+                        applied++;
+                        sourceEntries.computeIfAbsent(entry.getRecipeId(), ignored -> new LinkedHashMap<>())
+                                .put(loaded.relativePath(), index);
+                    }
                     case SKIPPED -> skipped++;
                     case FAILED -> failed++;
                 }
@@ -196,10 +238,14 @@ public final class RecipeOverrideManager {
 
         recipeManager.replaceRecipes(recipes.values());
         RecipeCompatibility.afterServerApply(recipeManager, resourceManager);
-        lastAppliedRecipeTypes = appliedRecipeTypes;
+        lastAppliedRecipeTypes = managedRecipeTypes;
+        state.changesByFile = changesByFile;
+        sourceEntries.keySet().retainAll(managedRecipeTypes.keySet());
+        state.sourceEntries = sourceEntries;
         state.managedRecipeTypes = managedRecipeTypes;
-        state.recipeTypeHints = buildRecipeTypeHints(base, recipes, managedRecipeTypes.keySet());
+        state.recipeTypeHints = buildRecipeTypeHints(base, recipes, state.modifiedIds());
         state.showcaseOnly = showcaseOnly;
+        state.jeiEditorButton = Config.JEI_EDITOR_BUTTON.get();
         state.revision++;
         lastResult = new ApplyResult(
                 loadedFiles.size(),
@@ -247,12 +293,11 @@ public final class RecipeOverrideManager {
             RecipeManager recipeManager,
             ManagerState state,
             Map<ResourceLocation, RecipeHolder<?>> oldRecipes,
-            Map<ResourceLocation, ResourceLocation> oldManagedRecipeTypes
+            Set<ResourceLocation> previouslyModified
     ) {
         var currentRecipes = snapshot(recipeManager.getRecipes());
-        var affectedIds = new LinkedHashSet<ResourceLocation>();
-        affectedIds.addAll(oldManagedRecipeTypes.keySet());
-        affectedIds.addAll(state.managedRecipeTypes.keySet());
+        var affectedIds = state.modifiedIds();
+        affectedIds.addAll(previouslyModified);
 
         var removed = new ArrayList<ResourceLocation>();
         var upserted = new ArrayList<RecipeHolder<?>>();
@@ -276,6 +321,7 @@ public final class RecipeOverrideManager {
                 state.revision,
                 false,
                 state.showcaseOnly,
+                state.jeiEditorButton,
                 removed,
                 upserted,
                 state.managedRecipeTypes,
@@ -320,9 +366,8 @@ public final class RecipeOverrideManager {
             RecipeEntry entry,
             HolderLookup.Provider provider,
             LinkedHashMap<ResourceLocation, RecipeHolder<?>> recipes,
-            LinkedHashMap<ResourceLocation, ResourceLocation> appliedRecipeTypes,
             LinkedHashMap<ResourceLocation, ResourceLocation> managedRecipeTypes,
-            boolean showcaseOnly
+            Map<ResourceLocation, RecipeHolder<?>> changes
     ) {
         if (entry.getRecipeId() == null) {
             ViScriptRecipe.LOGGER.warn("Skipping recipe entry with empty id in {}", source);
@@ -334,72 +379,58 @@ public final class RecipeOverrideManager {
             return ApplyEntryResult.SKIPPED;
         }
         try {
-            return switch (entry.getOperation()) {
-                case REMOVE -> removeEntry(source, id, entry, recipes, managedRecipeTypes, showcaseOnly);
-                case ADD, REPLACE -> upsertEntry(
-                        source,
-                        id,
-                        entry,
-                        provider,
-                        recipes,
-                        appliedRecipeTypes,
-                        managedRecipeTypes,
-                        showcaseOnly
-                );
-            };
+            var recipe = entry.compile(provider);
+            if (recipe == null) {
+                ViScriptRecipe.LOGGER.warn("Recipe override {} compiled no recipe for {}", source, id);
+                return ApplyEntryResult.FAILED;
+            }
+            var holder = new RecipeHolder<>(id, recipe);
+            recipes.put(id, holder);
+            changes.put(id, holder);
+            managedRecipeTypes.put(id, entry.getType());
+            return ApplyEntryResult.APPLIED;
         } catch (Exception | LinkageError e) {
             ViScriptRecipe.LOGGER.error("Failed to apply recipe override {} from {}", id, source, e);
             return ApplyEntryResult.FAILED;
         }
     }
 
-    private static ApplyEntryResult removeEntry(
-            String source,
-            ResourceLocation id,
-            RecipeEntry entry,
-            LinkedHashMap<ResourceLocation, RecipeHolder<?>> recipes,
-            LinkedHashMap<ResourceLocation, ResourceLocation> managedRecipeTypes,
-            boolean showcaseOnly
-    ) {
-        var removed = false;
-        for (var recipeId : RecipeCompatibility.removalIds(entry.getType(), id)) {
-            managedRecipeTypes.put(recipeId, entry.getType());
-            removed |= recipes.remove(recipeId) != null;
-        }
-        if (!removed) {
-            if (!showcaseOnly) {
-                ViScriptRecipe.LOGGER.warn("Recipe override {} tried to remove missing recipe {}", source, id);
+    /**
+     * 取得指定文件执行删除规则前的配方。未命名草稿按排在最后的文件预览。
+     *
+     * @param manager 当前服务端配方管理器
+     * @param path 相对于配方目录的路径，空字符串表示未命名草稿
+     * @return 上次应用时该文件可见的配方集合
+     */
+    public static Collection<RecipeHolder<?>> recipesBeforeFile(RecipeManager manager, String path) {
+        synchronized (LOCK) {
+            var state = stateFor(manager);
+            if (path.isEmpty() || state.baseRecipes == null) return List.copyOf(manager.getRecipes());
+            var before = state.showcaseOnly ? new LinkedHashMap<ResourceLocation, RecipeHolder<?>>()
+                    : new LinkedHashMap<>(state.baseRecipes);
+            for (var changes : state.changesByFile.headMap(path, false).values()) {
+                changes.forEach((id, recipe) -> {
+                    if (recipe == null) before.remove(id);
+                    else before.put(id, recipe);
+                });
             }
-            return ApplyEntryResult.SKIPPED;
+            return before.values();
         }
-        return ApplyEntryResult.APPLIED;
     }
 
-    private static ApplyEntryResult upsertEntry(
-            String source,
-            ResourceLocation id,
-            RecipeEntry entry,
-            HolderLookup.Provider provider,
-            LinkedHashMap<ResourceLocation, RecipeHolder<?>> recipes,
-            LinkedHashMap<ResourceLocation, ResourceLocation> appliedRecipeTypes,
-            LinkedHashMap<ResourceLocation, ResourceLocation> managedRecipeTypes,
-            boolean showcaseOnly
-    ) {
-        var recipe = entry.compile(provider);
-        if (recipe == null) {
-            ViScriptRecipe.LOGGER.warn("Recipe override {} compiled no recipe for {}", source, id);
-            return ApplyEntryResult.FAILED;
+    /**
+     * 按加载顺序列出为当前配方成功写入过条目的文件及各自最后生效的条目下标。
+     *
+     * @param manager 当前服务端配方管理器
+     * @param id 游戏内配方 ID
+     * @return 只读的相对路径到条目下标映射，配方已删除或入口关闭时为空
+     */
+    public static Map<String, Integer> editorSources(RecipeManager manager, ResourceLocation id) {
+        synchronized (LOCK) {
+            var state = stateFor(manager);
+            if (!state.jeiEditorButton) return Map.of();
+            return Collections.unmodifiableMap(state.sourceEntries.getOrDefault(id, Map.of()));
         }
-        var exists = recipes.containsKey(id);
-        if (entry.getOperation() == RecipeOperation.ADD && exists) {
-            ViScriptRecipe.LOGGER.warn("Recipe override {} adds existing recipe {}; replacing it", source, id);
-        } else if (entry.getOperation() == RecipeOperation.REPLACE && !exists && !showcaseOnly) {
-            ViScriptRecipe.LOGGER.warn("Recipe override {} replaces missing recipe {}; adding it", source, id);
-        }
-        recipes.put(id, new RecipeHolder<>(id, recipe));
-        appliedRecipeTypes.put(id, entry.getType());
-        managedRecipeTypes.put(id, entry.getType());
-        return ApplyEntryResult.APPLIED;
     }
 
     private enum ApplyEntryResult {
@@ -454,7 +485,18 @@ public final class RecipeOverrideManager {
         private LinkedHashMap<ResourceLocation, RecipeHolder<?>> baseRecipes;
         private LinkedHashMap<ResourceLocation, ResourceLocation> managedRecipeTypes = new LinkedHashMap<>();
         private LinkedHashMap<ResourceLocation, ResourceLocation> recipeTypeHints = new LinkedHashMap<>();
+        // 每个文件只保留实际写入的配方与删除的 ID，供增量同步及编辑器预览共用。
+        private NavigableMap<String, Map<ResourceLocation, RecipeHolder<?>>> changesByFile = new TreeMap<>();
+
+        private Set<ResourceLocation> modifiedIds() {
+            var ids = new LinkedHashSet<ResourceLocation>();
+            changesByFile.values().forEach(changes -> ids.addAll(changes.keySet()));
+            return ids;
+        }
+
         private boolean showcaseOnly;
+        private boolean jeiEditorButton;
+        private Map<ResourceLocation, Map<String, Integer>> sourceEntries = Map.of();
         private long revision;
     }
 }

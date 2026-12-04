@@ -20,6 +20,7 @@ public class RecipeMenu extends MenuTab {
         }
         return TreeBuilder.Menu.start()
                 .leaf(Icons.EDIT_FILE, "viscript_recipe.editor.menu.recipe_namespace", this::editRecipeNamespace)
+                .leaf(Icons.DELETE, "viscript_recipe.rules.title", this::editRemovalRules)
                 .leaf(Icons.INFORMATION, "viscript_recipe.editor.menu.workstation_summary", this::showWorkstationSummary)
                 .leaf(Icons.FILTER, filterName, this::toggleDisabledRecipesFilter);
     }
@@ -41,6 +42,14 @@ public class RecipeMenu extends MenuTab {
                         RecipeFile::isValidRecipeNamespace,
                         recipeFile::setRecipeNamespace)
                 .show(editor.getModularUI());
+    }
+
+    private void editRemovalRules() {
+        if (!(editor.getCurrentProject() instanceof RecipeProject project)) {
+            Dialog.showNotification("viscript_lib.editor.no_project", 2).show(editor.getModularUI());
+            return;
+        }
+        if (!project.isAiPreviewing()) new RecipeRemovalRulesDialog(project).show(editor.getModularUI());
     }
 
     private void showWorkstationSummary() {

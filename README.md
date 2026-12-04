@@ -13,10 +13,11 @@ ViScriptRecipe 是一个面向 Minecraft 1.21.1 / NeoForge 的可视化配方编
 - 左侧配方列表支持新增、删除、复制到下方，适合批量制作相似配方。
 - “配方”菜单提供“仅显示未启用的配方”，默认关闭，开启后末尾显示 `√`，可跨工作站查找当前文件中的未启用条目。
 - 支持通过配方 ID 导入当前世界已经加载的配方，兼容时会自动切换到对应配方类型并填充参数。
-- 支持 `add`、`replace`、`remove` 三种操作，可以把 `.recipe` 当作一个轻量配方覆盖包使用。
+- 配方按 ID 自动新增或覆盖。「配方 → 删除规则」可组合多个条件，按规则预览匹配的配方 ID。
 - `/viscript_recipe reload` 只重新读取本模组的 `.recipe` 文件并应用覆盖，不执行完整数据包 reload。
 - `/viscript_recipe reload delta` 只向客户端发送实际变化的配方，并增量更新 JEI；普通重载会同步完整配方包和配方书，`reload full` 还会同步标签包。
 - 提供 JEI 展示模式，可以只加载并展示 ViScriptRecipe 提供的配方，方便整合包作者检查当前配方包。
+- JEI 19.27.0 及以上版本支持从配方页打开 VSR 来源文件。4 级 OP 点击编辑按钮会直接定位到配方条目。多个文件写入过同一 ID 时，可按相对路径选择，最后生效的文件会标明「当前生效」。发布整合包时，可在服务端 `config/viscript_recipe_config.toml` 的 `[recipes]` 下设置 `jei_editor_button = false`，执行 `/viscript_recipe reload` 或 `/viscript_recipe reload delta` 即可刷新。
 - 支持 28 个配方模组的专用编辑 UI 与导入器，包括 Iron's Spells、Ice and Fire、Farmer's Delight、Farm & Charm、Create、Applied Energistics 2、Extended Crafting、Ars Nouveau、Kaleidoscope Cookery、Kaleidoscope Tavern、Avaritia、Fungal Infection: Spore、L_Ender's Cataclysm、Touhou Little Maid、Goety、Mystical Agriculture、Industrial Foregoing、Alloy Smelter、Mekanism、Draconic Evolution、Eidolon: Repraised、Ender IO、TACZ、Just Dire Things、Confluence: Otherworld、Lychee、OmniSequence: Transfinite 和 AE2 Lightning Tech。
 
 ## AI 编辑与扩展
@@ -95,7 +96,7 @@ OmniSequence 联动在安装模组及其 AE2、ExtendedAE、AppliedEnhancements 
 
 导入时保留复杂原料、多候选条件、物品/流体组件、第三方 AE 资源和自定义 AE 键映射；复杂原料需要明确“替换原料条件”后才会改成普通原料，第三方 AE 键映射目前保留原值。原生整机导入产生的运行时配方及多方块结构展示页不作为独立定义导入。相关定义及整机声明所引用来源配方的增量重载会重建原生 JEI 页面，以更新派生配方和研究提示。
 
-开发环境可用 `bash ./gradlew :ViScriptRecipe:runClient -PldTest=omnisequence_recipes -PldTestWindow=1280x720` 运行真实客户端回归。联动模组及其前置直接在 `build.gradle` 中声明；场景覆盖三类定义的导入与持久化、槽位编辑、大数量精度和原生配方索引刷新。
+联动模组及其前置直接在 `build.gradle` 中声明。
 
 TACZ 联动使用 `tacz:gun_smith_table_crafting` 原生配方，材料支持独立数量，产物保留完整物品组件及枪包页签。画布沿用 JEI 的左侧产物、右侧材料布局，并通过 VSR 属性栏编辑。特殊 NBT 或多候选原料会保留原始条件，直到玩家明确替换。配件适用查询是 JEI 的兼容关系展示，不作为合成配方导入。TACZ 的枪包工作台过滤器和页签仍决定配方在实际工作台及 JEI 中的可见性；增量重载涉及 TACZ 时会重建 JEI 的动态分类。
 
@@ -120,17 +121,27 @@ Lychee 的 JEI 分类由原生插件根据 `group` 动态生成，左右键交�
 
 编辑器可以在单人世界、局域网世界和专用服务器中打开。多人服务器上的编辑器会读取服务端配方文件和注册表数据，并可将 `.recipe` 文件直接上传到服务器的 `ldlib2/assets/viscript_recipe/recipes` 目录；使用 `/viscript_recipe reload delta`、`/viscript_recipe reload` 或 `/viscript_recipe reload full` 应用修改。
 
-## 配方文件与操作
+## 配方文件与删除规则
 
-每个 `.recipe` 文件可以包含多个配方条目。每个条目都有自己的启用状态、配方 ID、配方类型和操作模式。
+配方按 `namespace:path` 写入。ID 已存在时替换，不存在时新增。属性栏在 ID 下方显示预计结果。
 
-| 操作 | 作用 |
-| --- | --- |
-| `add` | 新增配方；如果 ID 已存在，会替换同名配方。 |
-| `replace` | 替换配方；如果 ID 不存在，会作为新增配方应用。 |
-| `remove` | 移除配方。 |
+在「配方 → 删除规则」中为当前文件添加规则。同一条规则的所有条件均须满足，任一启用的规则命中就会删除。每个条件均可取反。列表旁的数字是这条规则单独命中的数量，右侧可以浏览具体 ID。
 
-配方 ID 使用标准 `namespace:path` 格式。编辑器中导入已加载配方时，也使用这个 ID 查找当前世界 RecipeManager 中的配方。
+| 条件 | 填写示例 | 匹配内容 |
+| --- | --- | --- |
+| 配方 ID 等于 | `minecraft:stick` | 完整配方 ID |
+| 配方命名空间 | `create` | ID 冒号左侧的部分 |
+| ID 正则包含 | `zinc\|copper` | 在完整 ID 中查找，用 `^` 和 `$` 可限定首尾 |
+| 配方类型 | `minecraft:crafting_shaped` | 配方序列化器 ID，可区分有序、无序合成 |
+| 物品输入 | `#minecraft:planks` | 原生配方公开的输入候选物品，接受物品 ID 或物品标签 |
+| 主要产物 | `minecraft:iron_ingot` | 原生配方公开的展示产物，接受物品 ID 或物品标签 |
+| 配方分组 | `planks` | 配方声明的 group 字符串 |
+
+服务端按相对路径排序加载文件。每个文件先在当时的配方集合上匹配全部删除规则，再按列表顺序写入启用的配方。例如先按命名空间清理配方，再写回希望保留的几个 ID。预览读取服务端上次加载时该文件生效前的配方；未命名或放在配方目录外的草稿按最后一个文件预览。规则应用到文件后，沿用原有的保存、上传和重载流程。
+
+`.recipe` 根标签的 `formatVersion` 是文件格式版本，缺少该字段时按第 1 版读取。编辑器打开文件或服务端加载配方时，会先在内存中逐版迁移，再读取配方。保存时才将升级后的格式写入文件。
+
+第 1 版升到第 2 版时，新增与替换条目继续按 ID 写入，删除条目转为精确 ID 规则。旧文件中先写入、后删除的同 ID 条目保留内容并停用。迁移时缺少旧删除条目对应的编辑类型，会生成停用规则。
 
 ### 原版铁砧与酿造台事件配方
 
@@ -142,13 +153,13 @@ Lychee 的 JEI 分类由原生插件根据 `group` 动态生成，左右键交�
 
 酿造台可编辑底部输入、顶部材料和输出，物品组件可用于限定具体药水。每个匹配的底部槽输出一件，一次酿造最多处理三个槽，共消耗一件顶部材料；时间、燃料和材料容器返还沿用原版逻辑。动态适配器读取当前世界的配方，因此重载后立即生效。
 
-原版硬编码铁砧操作和药水组合没有 RecipeManager 配方 ID，不能按 ID 导入或删除。`remove` 移除 VSR 自己创建的规则，随后恢复原版处理。多条 VSR 规则匹配同一组合时，按配方 ID 字典顺序选择第一条。
+原版硬编码铁砧操作和药水组合没有 RecipeManager 配方 ID，不能按 ID 导入或删除。删除规则可移除 VSR 自己创建的事件配方，随后恢复原版处理。多条 VSR 规则匹配同一组合时，按配方 ID 字典顺序选择第一条。
 
 ## 编辑器能力
 
 - 左侧是配方列表，可以按工作站分类查看、选择、新增、删除和复制配方。
 - 中间是可视化工作区，会根据配方类型显示对应工作台、输入槽、输出槽、流体槽和箭头。
-- 右侧是属性面板，用来编辑配方 ID、操作模式、具体参数、数量、时间、热量、概率、能量消耗等。
+- 右侧是属性面板，用来编辑配方 ID、具体参数、数量、时间、热量、概率、能量消耗等。
 - 支持直接点击槽位编辑物品或流体，也支持在属性面板中精细修改。
 - 支持物品标签；Create 的流体输入支持流体标签，标签输入会在槽位中轮换预览匹配物品或流体。
 - 支持 Farmer's Delight 砧板工具动作输入，例如斧头、刀具等工具能力。
@@ -181,8 +192,8 @@ Lychee 的 JEI 分类由原生插件根据 `group` 动态生成，左右键交�
 | 文件 | 本次成功读取并反序列化的 `.recipe` 文件数量。 |
 | 条目 | 上述文件中包含的全部配方条目数量，包括未启用的条目。 |
 | 启用 | 已开启、会参与本次应用流程的条目数量。 |
-| 应用 | 已成功执行 `add`、`replace` 或 `remove` 操作的条目数量。 |
-| 跳过 | 未启用，或因当前操作条件不满足而未应用的条目数量。 |
+| 应用 | 写入成功的配方条目数加上命中的启用删除规则数。 |
+| 跳过 | 停用的条目或规则、未命中的删除规则，以及缺少编辑器类型的条目数量。 |
 | 失败 | 因配方 ID、配方类型、参数或构建过程错误而应用失败的条目数量；详细原因会写入日志。 |
 | 当前配方 | 应用完成后 RecipeManager 中的配方总数；通常包含原版、其它模组以及 ViScriptRecipe 管理的配方。展示模式开启时，只包含最终保留的展示配方。 |
 
@@ -556,8 +567,8 @@ git submodule update --init --recursive
 
 重载会让凝胶和流体查询缓存失效，已放置凝胶会重新匹配产物与时间；正在进行的凝胶转化会重新计时。移除配方也会清除先前命中或未命中的缓存。
 
-晶体科学兼容直接复用原生 JEI 分类的背景、动画与槽位位置，支持物品/标签、VSL 数量编辑、配方导入与 JEI 增量同步。复合材料与产物组件在导入和保存时保留；水晶生长展示不属于数据包配方，熵变反应室沿用 AE2 配方入口。回归命令：`bash ./gradlew :ViScriptRecipe:runClient -PldTest=ae2cs_recipes -PldTestWindow=1280x720`。
+晶体科学兼容直接复用原生 JEI 分类的背景、动画与槽位位置，支持物品/标签、VSL 数量编辑、配方导入与 JEI 增量同步。复合材料与产物组件在导入和保存时保留；水晶生长展示不属于数据包配方，熵变反应室沿用 AE2 配方入口。
 
-Neo ECO 兼容复用原生 JEI 配方绘制、动画、流体槽和参数显示，提供 9／12 格物品输入、流体输入与物品／流体输出编辑。物品数量使用 VSL 配置器，原生标签、复合材料和组件保留；大型工作站借用的其他模组配方仍通过其来源分类编辑。应用修改后由原生缓存和 JEI 重建流程更新派生配方。回归命令：`bash ./gradlew :ViScriptRecipe:runClient -PldTest=neoecoae_recipes -PldTestWindow=1280x720`。
+Neo ECO 兼容复用原生 JEI 配方绘制、动画、流体槽和参数显示，提供 9／12 格物品输入、流体输入与物品／流体输出编辑。物品数量使用 VSL 配置器，原生标签、复合材料和组件保留；大型工作站借用的其他模组配方仍通过其来源分类编辑。应用修改后由原生缓存和 JEI 重建流程更新派生配方。
 
-Powah 兼容复用原生充能 JEI 画布和 FE 显示，支持六格材料、VSL 产物编辑、64 位能量、标签与复合材料保留，以及原生配方导入、保存和 JEI 同步。每个输入槽消耗一件材料；燃料、冷却剂和热源页面来自 Powah 配置与数据映射，不作为配方编辑类型。回归命令：`bash ./gradlew :ViScriptRecipe:runClient -PldTest=powah_energizing -PldTestWindow=1280x720`。
+Powah 兼容复用原生充能 JEI 画布和 FE 显示，支持六格材料、VSL 产物编辑、64 位能量、标签与复合材料保留，以及原生配方导入、保存和 JEI 同步。每个输入槽消耗一件材料；燃料、冷却剂和热源页面来自 Powah 配置与数据映射，不作为配方编辑类型。

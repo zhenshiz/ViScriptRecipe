@@ -1,7 +1,6 @@
 package com.viscript_recipe.gui.editor;
 
 import com.lowdragmc.lowdraglib2.configurator.ui.ConfiguratorGroup;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.Icons;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -167,10 +166,10 @@ final class RecipeWorkstationSummaryDialog {
                 ? "viscript_recipe.editor.workstation_summary.enabled"
                 : "viscript_recipe.editor.workstation_summary.disabled");
         var button = new Button()
-                .addPreIcon(operationIcon(entry))
+                .addPreIcon(Icons.EDIT_FILE)
                 .setText(Component.translatable(
                         "viscript_recipe.editor.workstation_summary.entry",
-                        entry.getRecipeId().toString(), typeName, entry.getOperation().displayName(), state
+                        entry.getRecipeId().toString(), typeName, state
                 ))
                 .setOnClick(event -> {
                     dialog.close();
@@ -195,14 +194,6 @@ final class RecipeWorkstationSummaryDialog {
                 "viscript_recipe.editor.workstation_summary.locate", entry.getRecipeId().toString()
         )));
         return button;
-    }
-
-    private static IGuiTexture operationIcon(RecipeEntry entry) {
-        return switch (entry.getOperation()) {
-            case ADD -> Icons.ADD;
-            case REPLACE -> Icons.EDIT_FILE;
-            case REMOVE -> Icons.DELETE;
-        };
     }
 
     private static List<WorkstationGroup> collectGroups(List<RecipeEntry> entries) {

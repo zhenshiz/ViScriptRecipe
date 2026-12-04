@@ -346,7 +346,6 @@ public final class RecipeImporter {
     public static RecipeEntry baseEntry(ResourceLocation id, ResourceLocation type) {
         return new RecipeEntry()
                 .setEnabled(true)
-                .setOperation(RecipeOperation.REPLACE)
                 .setRecipeId(id)
                 .setType(type);
     }

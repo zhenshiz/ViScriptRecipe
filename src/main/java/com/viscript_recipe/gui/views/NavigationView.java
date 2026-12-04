@@ -37,6 +37,7 @@ import java.util.*;
 public class NavigationView extends View {
     private static final int MAX_RECIPE_ID_CANDIDATES = 100;
 
+    @Getter
     private final RecipeProject project;
     @Getter @Nullable
     private RecipeEntry selectedEntry;

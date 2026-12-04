@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 
 public final class RecipeEditorS2CPayload {
     public static final String OPEN_RECIPE_EDITOR_FILE = ViScriptRecipe.MOD_ID + ":open_recipe_editor_file";
+    public static final String OPEN_RECIPE_SOURCE = ViScriptRecipe.MOD_ID + ":open_recipe_source";
     public static final String SYNC_STRUCTURE_TAGS = ViScriptRecipe.MOD_ID + ":sync_structure_tags";
     public static final String SYNC_RECIPE_REGISTRIES = ViScriptRecipe.MOD_ID + ":sync_recipe_registries";
 
@@ -36,6 +37,15 @@ public final class RecipeEditorS2CPayload {
 
     @RPCPacket(value = OPEN_RECIPE_EDITOR_FILE, modId = ViScriptRecipe.MOD_ID)
     public static void openRecipeEditorFile(RPCSender sender, String relativePath, CompoundTag fileTag) {
+        if (sender.isServer()) loadProject(relativePath, fileTag, -1);
+    }
+
+    @RPCPacket(value = OPEN_RECIPE_SOURCE, modId = ViScriptRecipe.MOD_ID)
+    private static void openRecipeSource(RPCSender sender, String relativePath, CompoundTag fileTag, int index) {
+        if (sender.isServer()) loadProject(relativePath, fileTag, index);
+    }
+
+    private static void loadProject(String relativePath, CompoundTag fileTag, int index) {
         var editorWindow = getCurrentEditorWindow();
         if (editorWindow == null) {
             return;
@@ -50,6 +60,8 @@ public final class RecipeEditorS2CPayload {
         var file = RecipeAssetPaths.recipeDirectory().resolve(relativePath).normalize().toFile();
         try {
             editor.loadProject(project, file);
+            var entries = project.getRecipeFile().getEntries();
+            if (index >= 0 && index < entries.size()) project.selectEntry(entries.get(index));
         } catch (Exception e) {
             ViScriptRecipe.LOGGER.error("Failed to load recipe editor project from {}", file, e);
         }

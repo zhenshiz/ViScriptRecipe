@@ -8,6 +8,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.neoforged.neoforge.resource.ContextAwareReloadListener;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import java.util.Map;
 
 @Mixin(value = RecipeManager.class, priority = 900)
-public abstract class RecipeManagerMixin {
+public abstract class RecipeManagerMixin extends ContextAwareReloadListener {
     @Shadow
     @Final
     private HolderLookup.Provider registries;
@@ -25,6 +26,6 @@ public abstract class RecipeManagerMixin {
                                               ProfilerFiller profiler, Operation<Void> original) {
         // 等待其它模组的加载回调全部结束，再保存基线和应用 VSR 修改。
         original.call(map, resourceManager, profiler);
-        RecipeOverrideManager.apply((RecipeManager) (Object) this, registries, resourceManager);
+        RecipeOverrideManager.apply((RecipeManager) (Object) this, registries, resourceManager, getContext());
     }
 }

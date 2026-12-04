@@ -14,6 +14,7 @@ public class Config {
 
     public static final ModConfigSpec CONFIG_SPEC;
     public static final ModConfigSpec.BooleanValue SHOWCASE_ONLY_VISCRIPT_RECIPES;
+    public static final ModConfigSpec.BooleanValue JEI_EDITOR_BUTTON;
 
     static {
         ModConfigSpec.Builder CONFIG_BUILDER = new ModConfigSpec.Builder();
@@ -21,6 +22,9 @@ public class Config {
         SHOWCASE_ONLY_VISCRIPT_RECIPES = CONFIG_BUILDER
                 .translation("viscript_recipe.configuration.showcase_only_viscript_recipes")
                 .define("showcase_only_viscript_recipes", false);
+        JEI_EDITOR_BUTTON = CONFIG_BUILDER
+                .translation("viscript_recipe.configuration.jei_editor_button")
+                .define("jei_editor_button", true);
         CONFIG_BUILDER.pop();
         CONFIG_SPEC = CONFIG_BUILDER.build();
     }
@@ -34,6 +38,7 @@ public class Config {
             config.load();
             CONFIG_SPEC.correct(config);
             reloadBoolean(config, SHOWCASE_ONLY_PATH, SHOWCASE_ONLY_VISCRIPT_RECIPES, path);
+            reloadBoolean(config, "recipes.jei_editor_button", JEI_EDITOR_BUTTON, path);
         } catch (Exception e) {
             ViScriptRecipe.LOGGER.warn("Failed to reload ViScriptRecipe config from disk", e);
         }

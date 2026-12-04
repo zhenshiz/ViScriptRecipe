@@ -26,8 +26,6 @@ public class RecipeEntry implements ISkipDefaultedSerialize, IConfigurable {
     @Persisted
     private boolean enabled = true;
     @Persisted
-    private RecipeOperation operation = RecipeOperation.REPLACE;
-    @Persisted
     private ResourceLocation recipeId = ViScriptRecipe.id("example");
     @Persisted
     private ResourceLocation type = RecipeEditorTypes.CRAFTING_SHAPED;
