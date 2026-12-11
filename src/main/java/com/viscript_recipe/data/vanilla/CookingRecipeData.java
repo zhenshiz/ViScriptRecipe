@@ -19,6 +19,10 @@ import java.util.Map;
 @Accessors(chain = true)
 public class CookingRecipeData implements IVSRecipeData {
     @Persisted
+    private String group = "";
+    @Persisted
+    private CookingBookCategory category = CookingBookCategory.MISC;
+    @Persisted
     private RecipeIngredient ingredient = RecipeIngredient.item(Items.RAW_IRON);
     @Persisted
     private ItemStack result = new ItemStack(Items.IRON_INGOT);
@@ -39,7 +43,7 @@ public class CookingRecipeData implements IVSRecipeData {
         if (result.isEmpty()) {
             throw new IllegalArgumentException("Recipe result cannot be empty");
         }
-        return factory.create("", CookingBookCategory.MISC, compiledIngredient, result.copy(), Math.clamp(experience, 0, Integer.MAX_VALUE), Math.max(1, cookingTime));
+        return factory.create(group, category, compiledIngredient, result.copy(), Math.clamp(experience, 0, Integer.MAX_VALUE), Math.max(1, cookingTime));
     }
 
     static final Map<ResourceLocation, AbstractCookingRecipe.Factory<? extends AbstractCookingRecipe>> factories = Map.of(

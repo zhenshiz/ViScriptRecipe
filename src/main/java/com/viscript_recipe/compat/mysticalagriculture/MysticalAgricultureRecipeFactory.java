@@ -5,13 +5,12 @@ import com.blakebr0.mysticalagriculture.crafting.recipe.*;
 import com.blakebr0.mysticalagriculture.registry.MobSoulTypeRegistry;
 import com.lowdragmc.lowdraglib2.Platform;
 import com.viscript_recipe.compat.mysticalagriculture.data.*;
-import com.viscript_recipe.data.IngredientValueKind;
+import com.viscript_recipe.compat.cucumber.CucumberIngredients;
 import com.viscript_recipe.data.RecipeIngredient;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.random.WeightedEntry;
 import net.minecraft.util.random.WeightedRandomList;
 import net.minecraft.world.item.ItemStack;
@@ -156,22 +155,7 @@ public final class MysticalAgricultureRecipeFactory {
         if (data == null || data.isEmpty()) {
             throw new IllegalArgumentException("Mystical Agriculture counted ingredient cannot be empty");
         }
-        var values = new ArrayList<Ingredient.Value>();
-        var kind = data.getKind() == null ? IngredientValueKind.ITEM : data.getKind();
-        if (kind == IngredientValueKind.ITEM) {
-            var item = normalizeItem(data.getItem());
-            if (!item.isEmpty()) {
-                values.add(new Ingredient.ItemValue(item.copyWithCount(1)));
-            }
-        } else if (kind == IngredientValueKind.TAG && data.getTag() != null) {
-            values.add(new Ingredient.TagValue(TagKey.create(Registries.ITEM, data.getTag())));
-        } else if (kind == IngredientValueKind.ITEM_ABILITY) {
-            throw new IllegalArgumentException("Mystical Agriculture counted ingredients do not support item abilities");
-        }
-        if (values.isEmpty()) {
-            throw new IllegalArgumentException("Mystical Agriculture counted ingredient cannot be empty");
-        }
-        return new IngredientWithCount(values.toArray(Ingredient.Value[]::new), Math.max(1, data.getCount()));
+        return CucumberIngredients.compile(data);
     }
 
     private static Ingredient requireIngredient(RecipeIngredient data, String message) {

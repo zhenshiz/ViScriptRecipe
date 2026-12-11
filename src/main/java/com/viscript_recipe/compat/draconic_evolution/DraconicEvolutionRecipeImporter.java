@@ -6,17 +6,13 @@ import com.viscript_recipe.compat.draconic_evolution.data.DraconicFusionIngredie
 import com.viscript_recipe.compat.draconic_evolution.data.DraconicFusionRecipeData;
 import com.viscript_recipe.compat.draconic_evolution.data.DraconicIngredientData;
 import com.viscript_recipe.data.RecipeIngredient;
-import com.viscript_recipe.recipe.ComponentStackIngredient;
 import com.viscript_recipe.recipe.importer.RecipeImportException;
 import com.viscript_recipe.recipe.importer.RecipeImportHandler;
 import com.viscript_recipe.recipe.importer.RecipeImportResult;
 import com.viscript_recipe.recipe.importer.RecipeImporter;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.common.crafting.CompoundIngredient;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 
 import java.util.ArrayList;
 
@@ -60,34 +56,11 @@ public final class DraconicEvolutionRecipeImporter implements RecipeImportHandle
             var tag = counted.items().unwrapKey();
             if (tag.isPresent()) data.getAlternatives().add(RecipeIngredient.tag(tag.get().location()));
             else counted.items().forEach(item -> data.getAlternatives().add(RecipeIngredient.item(item.value())));
-        } else if (custom instanceof CompoundIngredient compound) {
-            for (var child : compound.children()) {
-                var imported = importIngredient(child);
-                // 复合原料内部的数量原料，与龙之进化带数量催化剂的消耗语义不同。
-                if (imported.isStackIngredient()) throw unsupported();
-                data.getAlternatives().addAll(imported.getAlternatives());
-            }
-        } else if (custom instanceof DataComponentIngredient components) {
-            // RecipeIngredient 通过含数据组件的 ItemStack 表示严格匹配，无法保留非严格匹配语义。
-            if (!components.isStrict()) throw unsupported();
-            components.getItems().forEach(stack -> addStack(data, stack));
-        } else if (custom instanceof ComponentStackIngredient components) {
-            components.getItems().forEach(stack -> addStack(data, stack));
-        } else if (custom != null) {
-            throw unsupported();
         } else {
-            for (var value : ingredient.getValues()) {
-                if (value instanceof Ingredient.ItemValue item) addStack(data, item.item());
-                else if (value instanceof Ingredient.TagValue tag) data.getAlternatives().add(RecipeIngredient.tag(tag.tag().location()));
-                else throw unsupported();
-            }
+            data.setAlternatives(RecipeImporter.importAlternatives(ingredient));
         }
         if (data.isEmpty()) throw unsupported();
         return data;
-    }
-
-    private static void addStack(DraconicIngredientData data, ItemStack stack) {
-        if (!stack.isEmpty()) data.getAlternatives().add(RecipeIngredient.item(stack.copyWithCount(1)));
     }
 
     private static RecipeImportException unsupported() {

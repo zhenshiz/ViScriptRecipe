@@ -5,6 +5,7 @@ def ldTestOutDir = project.findProperty('ldTestOut') ?: layout.buildDirectory.di
 
 def ldTestEnabled = project.hasProperty('ldTest')
 if (ldTestEnabled) {
+    sourceSets.main.java.srcDir 'src/uiTest/java'
     // Minecraft 不接受未知启动参数；通过系统属性配置，并延迟匹配已存在的 client 运行项。
     neoForge.runs.matching { it.name == 'client' }.configureEach { run ->
         run.systemProperty 'ldlib2.uitest.run', project.property('ldTest')

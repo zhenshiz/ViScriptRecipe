@@ -1,5 +1,6 @@
 package com.viscript_recipe.data;
 
+import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.configurator.IConfigurable;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.viscript_lib.util.ISkipDefaultedSerialize;
@@ -37,6 +38,8 @@ public class RecipeIngredient implements ISkipDefaultedSerialize, IConfigurable 
     private ResourceLocation tag = ResourceLocation.withDefaultNamespace("planks");
     @Persisted
     private String itemAbility = "knife_dig";
+    @Persisted
+    private String nativeJson = "";
     @Persisted
     private int count = 1;
 
@@ -102,6 +105,7 @@ public class RecipeIngredient implements ISkipDefaultedSerialize, IConfigurable 
                 yield Ingredient.of(tagKey);
             }
             case ITEM_ABILITY -> FarmersDelightRecipeFactory.compileItemAbilityIngredient(itemAbility);
+            case NATIVE -> NativeIngredientData.decode(nativeJson, Platform.getFrozenRegistry());
         };
     }
 
@@ -110,6 +114,7 @@ public class RecipeIngredient implements ISkipDefaultedSerialize, IConfigurable 
             case ITEM -> item.isEmpty() || count <= 0;
             case TAG -> tag == null;
             case ITEM_ABILITY -> itemAbility.isBlank();
+            case NATIVE -> nativeJson.isBlank();
         };
     }
 
@@ -122,6 +127,10 @@ public class RecipeIngredient implements ISkipDefaultedSerialize, IConfigurable 
                 yield ItemStack.EMPTY;
             }
             case ITEM_ABILITY -> itemFromAbility(itemAbility).copyWithCount(count);
+            case NATIVE -> {
+                var examples = compile().getItems();
+                yield examples.length == 0 ? ItemStack.EMPTY : examples[0].copyWithCount(count);
+            }
         };
     }
 
@@ -135,12 +144,15 @@ public class RecipeIngredient implements ISkipDefaultedSerialize, IConfigurable 
             case ITEM_ABILITY -> {
                 if (!itemAbility.isBlank()) stacks.add(itemFromAbility(itemAbility).copyWithCount(count));
             }
+            case NATIVE -> {
+                for (var stack : compile().getItems()) stacks.add(stack.copyWithCount(count));
+            }
         }
         return stacks.toArray(ItemStack[]::new);
     }
 
     public RecipeIngredient copy() {
-        return of().setKind(kind).setItem(item.copy()).setCount(count).setTag(tag).setItemAbility(itemAbility);
+        return of().setKind(kind).setItem(item.copy()).setCount(count).setTag(tag).setItemAbility(itemAbility).setNativeJson(nativeJson);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.viscript_recipe.compat.mysticalagriculture;
 import com.blakebr0.mysticalagriculture.api.crafting.*;
 import com.blakebr0.mysticalagriculture.crafting.recipe.AwakeningRecipe;
 import com.blakebr0.mysticalagriculture.crafting.recipe.InfusionRecipe;
+import com.viscript_recipe.compat.cucumber.CucumberIngredients;
 import com.viscript_recipe.compat.mysticalagriculture.data.*;
 import com.viscript_recipe.mixin.MysticalAgricultureAwakeningRecipeAccessor;
 import com.viscript_recipe.mixin.MysticalAgricultureInfusionRecipeAccessor;
@@ -84,8 +85,7 @@ public final class MysticalAgricultureRecipeImporter implements RecipeImportHand
             var data = new MysticalAgricultureEnchanterRecipeData().setEnchantment(enchantmentId);
             for (int index = 0; index < Math.min(MysticalAgricultureEnchanterRecipeData.MAX_INGREDIENTS,
                     enchanter.getIngredients().size()); index++) {
-                data.setIngredient(index, RecipeImporter.importIngredient(enchanter.getIngredients().get(index))
-                        .setCount(enchanter.getCount(index)));
+                data.setIngredient(index, CucumberIngredients.read(enchanter.getIngredients().get(index), enchanter.getCount(index)));
             }
             return success(holder, MysticalAgricultureRecipeEditorTypes.ENCHANTER,
                     entry -> entry.setData(data));
@@ -123,7 +123,7 @@ public final class MysticalAgricultureRecipeImporter implements RecipeImportHand
                         .setWeight(Math.max(1, entry.weight().asInt())));
             }
             var data = new MysticalAgricultureSouliumSpawnerRecipeData()
-                    .setInput(RecipeImporter.importIngredient(spawner.getIngredients().getFirst()).setCount(spawner.getCount(0)))
+                    .setInput(CucumberIngredients.read(spawner.getIngredients().getFirst(), spawner.getCount(0)))
                     .setEntities(entities);
             return success(holder, MysticalAgricultureRecipeEditorTypes.SOULIUM_SPAWNER,
                     entry -> entry.setData(data));

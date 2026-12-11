@@ -5,6 +5,7 @@ import com.viscript_recipe.compat.create.CreateRecipeEditorTypes;
 import com.viscript_recipe.compat.extendedcrafting.ExtendedCraftingRecipeEditorTypes;
 import com.viscript_recipe.compat.farmersdelight.FarmersDelightRecipeEditorTypes;
 import com.viscript_recipe.data.vanilla.VanillaRecipeEditorTypes;
+import com.viscript_recipe.recipe.importer.RecipeImportHandler;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,6 +13,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
 public final class RecipeEditorTypes {
     public static final ResourceLocation CRAFTING_TABLE = VanillaRecipeEditorTypes.CRAFTING_TABLE;
@@ -37,6 +39,7 @@ public final class RecipeEditorTypes {
 
     private static final LinkedHashMap<ResourceLocation, RecipeEditorCategory> CATEGORIES = new LinkedHashMap<>();
     private static final LinkedHashMap<ResourceLocation, RecipeEditorType> TYPES = new LinkedHashMap<>();
+    private static List<RecipeImportHandler> importHandlers = List.of();
 
     private RecipeEditorTypes() {
     }
@@ -47,7 +50,12 @@ public final class RecipeEditorTypes {
 
     public static void register(RecipeEditorType type) {
         TYPES.put(type.id(), type);
+        importHandlers = TYPES.values().stream().map(RecipeEditorType::importHandler)
+                .filter(Objects::nonNull).distinct().toList();
     }
+
+    /** @return 已注册配方类型使用的导入处理器，按注册顺序去重 */
+    public static List<RecipeImportHandler> importHandlers() {return importHandlers;}
 
     public static Collection<RecipeEditorCategory> allCategories() {
         return List.copyOf(CATEGORIES.values());

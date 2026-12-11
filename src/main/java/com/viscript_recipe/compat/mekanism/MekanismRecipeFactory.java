@@ -1,5 +1,6 @@
 package com.viscript_recipe.compat.mekanism;
 
+import com.lowdragmc.lowdraglib2.Platform;
 import com.viscript_recipe.compat.mekanism.data.*;
 import com.viscript_recipe.data.FluidIngredientData;
 import com.viscript_recipe.data.FluidIngredientKind;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 
 public final class MekanismRecipeFactory {
     private MekanismRecipeFactory() {
@@ -93,6 +95,10 @@ public final class MekanismRecipeFactory {
         }
         var amount = positive(data.getKind() == FluidIngredientKind.FLUID && data.getFluid() != null
                 ? data.getFluid().getAmount() : data.getAmount(), "fluid input amount");
+        if (data.getKind() == FluidIngredientKind.NATIVE) {
+            var raw = data.decodeNative(Platform.getFrozenRegistry());
+            return FluidStackIngredient.of(new SizedFluidIngredient(raw, amount));
+        }
         if (data.getKind() == FluidIngredientKind.TAG) {
             var id = requireId(data.getTag(), "fluid tag");
             return IngredientCreatorAccess.fluid().from(TagKey.create(Registries.FLUID, id), amount);

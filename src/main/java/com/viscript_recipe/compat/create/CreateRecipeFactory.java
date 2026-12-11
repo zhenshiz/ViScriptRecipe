@@ -1,5 +1,6 @@
 package com.viscript_recipe.compat.create;
 
+import com.lowdragmc.lowdraglib2.Platform;
 import com.simibubi.create.content.equipment.sandPaper.SandPaperPolishingRecipe;
 import com.simibubi.create.content.fluids.transfer.EmptyingRecipe;
 import com.simibubi.create.content.fluids.transfer.FillingRecipe;
@@ -316,6 +317,9 @@ public final class CreateRecipeFactory {
             return null;
         }
         var kind = data.getKind() == null ? FluidIngredientKind.FLUID : data.getKind();
+        if (kind == FluidIngredientKind.NATIVE) {
+            return new SizedFluidIngredient(data.decodeNative(Platform.getFrozenRegistry()), data.getAmount());
+        }
         if (kind == FluidIngredientKind.TAG) {
             if (data.getTag() == null) {
                 throw new IllegalArgumentException("Create fluid ingredient tag cannot be empty");

@@ -91,11 +91,18 @@ public abstract class RecipeCanvas<D extends IVSRecipeData> extends UIElement {
 
     public void buildIngredientProperties(UIElement content) {
         var ingredient = getSelectedIngredient();
-        var availableKinds = availableIngredientKind();
+        var availableKinds = new ArrayList<>(availableIngredientKind());
+        if (ingredient.getKind() == IngredientValueKind.NATIVE) availableKinds.add(IngredientValueKind.NATIVE);
         var selectedKind = availableKinds.contains(ingredient.getKind()) ? ingredient.getKind() : availableKinds.getFirst();
         content.addChildren(sectionTitle("viscript_recipe.editor.properties.ingredient"),
                 selector("viscript_recipe.config.ingredient.value.kind", availableKinds, selectedKind,
-                        IngredientValueKind::displayName, kind -> setSelectedIngredient(ingredient.setKind(kind)))
+                        IngredientValueKind::displayName, kind -> {
+                            if (kind == ingredient.getKind()) return;
+                            if (ingredient.getKind() == IngredientValueKind.NATIVE && kind == IngredientValueKind.ITEM) {
+                                ingredient.setItem(ingredient.toStack());
+                            }
+                            setSelectedIngredient(ingredient.setKind(kind).setNativeJson(""));
+                        })
         );
         switch (selectedKind) {
             case ITEM -> {
@@ -116,6 +123,7 @@ public abstract class RecipeCanvas<D extends IVSRecipeData> extends UIElement {
                     tag -> setSelectedIngredient(RecipeIngredient.tag(tag.location()))));
             case ITEM_ABILITY -> content.addChild(createItemAbilityConfigurator(ingredient.getItemAbility(),
                     s -> setSelectedIngredient(RecipeIngredient.itemAbility(s))));
+            case NATIVE -> content.addChild(RecipeEditorUi.label(Component.literal(ingredient.getNativeJson())));
         }
         if (ingredientHasCount(selectedSlotIndex())) {
             content.addChild(intField("viscript_recipe.config.kaleidoscope_cookery.ingredient_count",
@@ -148,6 +156,7 @@ public abstract class RecipeCanvas<D extends IVSRecipeData> extends UIElement {
             case ITEM -> ingredient.getItem() == null;
             case TAG -> itemsFromTag(ingredient.getTag()).length == 0;
             case ITEM_ABILITY -> ingredient.getItemAbility().isBlank();
+            case NATIVE -> ingredient.isEmpty();
         };
     }
 
@@ -299,19 +308,18 @@ public abstract class RecipeCanvas<D extends IVSRecipeData> extends UIElement {
                 return;
             }
 
-            if (slot instanceof IngredientDisplaySlot ingredientSlot && ingredient != null) {
-                ingredientSlot.setIngredient(ingredient);
-                return;
-            }
-
-            var copiedStack = stack.copy();
-            if (!slot.getSlot().mayPlace(copiedStack)) {
+            if (!slot.getSlot().mayPlace(stack)) {
                 event.stopPropagation();
                 return;
             }
             if (slot instanceof IngredientDisplaySlot ingredientSlot) {
-                ingredientSlot.setIngredient(RecipeIngredient.item(copiedStack));
-            } else slot.setItem(copiedStack, true);
+                var replacement = ingredient == null ? RecipeIngredient.item(stack) : ingredient.copy();
+                int index = Arrays.asList(visualIngredientSlots).indexOf(ingredientSlot);
+                if (index >= 0) setVisualIngredient(index, replacement);
+                else ingredientSlot.setIngredient(replacement);
+            } else {
+                slot.setItem(stack.copy(), true);
+            }
             event.stopPropagation();
         });
         return slot;

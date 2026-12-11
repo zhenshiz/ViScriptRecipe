@@ -9,7 +9,6 @@ import appeng.recipes.handlers.InscriberRecipe;
 import appeng.recipes.transform.TransformRecipe;
 import com.viscript_recipe.compat.ae2.data.*;
 import com.viscript_recipe.data.IVSRecipeData;
-import com.viscript_recipe.data.RecipeIngredient;
 import com.viscript_recipe.recipe.importer.RecipeImportException;
 import com.viscript_recipe.recipe.importer.RecipeImportHandler;
 import com.viscript_recipe.recipe.importer.RecipeImportResult;
@@ -89,17 +88,7 @@ public final class Ae2RecipeImporter implements RecipeImportHandler {
     }
 
     private static Ae2IngredientData importIngredient(Ingredient ingredient) throws RecipeImportException {
-        var data = new Ae2IngredientData();
-        if (ingredient.isEmpty()) return data;
-        if (ingredient.isCustom()) {
-            throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_ingredient");
-        }
-        for (var value : ingredient.getValues()) {
-            if (value instanceof Ingredient.ItemValue item) data.getAlternatives().add(RecipeIngredient.item(item.item().copy()));
-            else if (value instanceof Ingredient.TagValue tag) data.getAlternatives().add(RecipeIngredient.tag(tag.tag().location()));
-            else throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_ingredient");
-        }
-        return data;
+        return new Ae2IngredientData().setAlternatives(RecipeImporter.importAlternatives(ingredient));
     }
 
     private static List<Ae2StatePropertyData> importMatchers(Map<String, PropertyValueMatcher> properties) {

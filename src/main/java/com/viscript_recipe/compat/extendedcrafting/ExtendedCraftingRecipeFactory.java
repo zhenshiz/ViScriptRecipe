@@ -3,13 +3,11 @@ package com.viscript_recipe.compat.extendedcrafting;
 import com.blakebr0.cucumber.crafting.ingredient.IngredientWithCount;
 import com.blakebr0.extendedcrafting.crafting.recipe.*;
 import com.viscript_recipe.compat.extendedcrafting.data.*;
-import com.viscript_recipe.data.IngredientValueKind;
+import com.viscript_recipe.compat.cucumber.CucumberIngredients;
 import com.viscript_recipe.data.RecipeIngredient;
 import com.viscript_recipe.data.vanilla.ShapedKeyEntry;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -105,10 +103,7 @@ public final class ExtendedCraftingRecipeFactory {
             if (inputs.size() >= COMPRESSOR_MAX_INPUTS) {
                 break;
             }
-            var compiled = compileCountedIngredient(input);
-            if (compiled != null) {
-                inputs.add(compiled);
-            }
+            if (!input.isEmpty()) inputs.add(CucumberIngredients.compile(input));
         }
         if (inputs.isEmpty()) {
             throw new IllegalArgumentException("Extended Crafting compressor recipe must have at least one counted input");
@@ -168,43 +163,6 @@ public final class ExtendedCraftingRecipeFactory {
             }
         }
         return compiled;
-    }
-
-    private static IngredientWithCount compileCountedIngredient(RecipeIngredient input) {
-        if (input == null) {
-            return null;
-        }
-        var values = compileIngredientValues(input);
-        if (values.length == 0) {
-            return null;
-        }
-        return new IngredientWithCount(values, Math.max(1, input.getCount()));
-    }
-
-    private static Ingredient.Value[] compileIngredientValues(RecipeIngredient ingredient) {
-        if (ingredient == null || ingredient.isEmpty()) {
-            return new Ingredient.Value[0];
-        }
-        var values = new ArrayList<Ingredient.Value>();
-        var compiled = compileIngredientValue(ingredient);
-        if (compiled != null) values.add(compiled);
-        return values.toArray(Ingredient.Value[]::new);
-    }
-
-    private static Ingredient.Value compileIngredientValue(RecipeIngredient value) {
-        if (value == null || value.getKind() == null) {
-            return null;
-        }
-        if (value.getKind() == IngredientValueKind.ITEM) {
-            var stack = value.getItem() == null ? ItemStack.EMPTY : value.getItem().copyWithCount(1);
-            return stack.isEmpty() || stack.is(Items.AIR) ? null : new Ingredient.ItemValue(stack);
-        }
-        if (value.getKind() == IngredientValueKind.TAG) {
-            return value.getTag() == null
-                    ? null
-                    : new Ingredient.TagValue(TagKey.create(Registries.ITEM, value.getTag()));
-        }
-        throw new IllegalArgumentException("Extended Crafting counted ingredients do not support item abilities");
     }
 
     private static Ingredient compileIngredient(RecipeIngredient ingredient) {

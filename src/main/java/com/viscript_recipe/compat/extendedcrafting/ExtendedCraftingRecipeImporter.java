@@ -1,6 +1,6 @@
 package com.viscript_recipe.compat.extendedcrafting;
 
-import com.blakebr0.cucumber.crafting.ingredient.IngredientWithCount;
+import com.viscript_recipe.compat.cucumber.CucumberIngredients;
 import com.blakebr0.extendedcrafting.crafting.recipe.*;
 import com.viscript_recipe.compat.extendedcrafting.data.*;
 import com.viscript_recipe.data.RecipeIngredient;
@@ -9,7 +9,6 @@ import com.viscript_recipe.recipe.importer.RecipeImportHandler;
 import com.viscript_recipe.recipe.importer.RecipeImportResult;
 import com.viscript_recipe.recipe.importer.RecipeImporter;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
@@ -57,7 +56,7 @@ public final class ExtendedCraftingRecipeImporter implements RecipeImportHandler
                 if (ingredient.isEmpty()) {
                     continue;
                 }
-                inputs.add(importCountedIngredient(ingredient).setCount(compressor.getCount(i)));
+                inputs.add(CucumberIngredients.read(ingredient, compressor.getCount(i)));
             }
             var data = new ExtendedCraftingCompressorRecipeData()
                     .setInputs(inputs)
@@ -139,14 +138,4 @@ public final class ExtendedCraftingRecipeImporter implements RecipeImportHandler
         return null;
     }
 
-    private static RecipeIngredient importCountedIngredient(Ingredient ingredient) throws RecipeImportException {
-        try {
-            return RecipeImporter.importIngredient(ingredient);
-        } catch (RecipeImportException exception) {
-            if (ingredient != null && ingredient.isCustom() && ingredient.getCustomIngredient() instanceof IngredientWithCount counted) {
-                return RecipeImporter.importItemStacks(counted.getItems().toList());
-            }
-            throw exception;
-        }
-    }
 }

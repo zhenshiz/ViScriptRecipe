@@ -18,7 +18,7 @@ ViScriptRecipe 是一个面向 Minecraft 1.21.1 / NeoForge 的可视化配方编
 - `/viscript_recipe reload delta` 只向客户端发送实际变化的配方，并增量更新 JEI；普通重载会同步完整配方包和配方书，`reload full` 还会同步标签包。
 - 提供 JEI 展示模式，可以只加载并展示 ViScriptRecipe 提供的配方，方便整合包作者检查当前配方包。
 - JEI 19.27.0 及以上版本支持从配方页打开 VSR 来源文件。4 级 OP 点击编辑按钮会直接定位到配方条目。多个文件写入过同一 ID 时，可按相对路径选择，最后生效的文件会标明「当前生效」。发布整合包时，可在服务端 `config/viscript_recipe_config.toml` 的 `[recipes]` 下设置 `jei_editor_button = false`，执行 `/viscript_recipe reload` 或 `/viscript_recipe reload delta` 即可刷新。
-- 支持 28 个配方模组的专用编辑 UI 与导入器，包括 Iron's Spells、Ice and Fire、Farmer's Delight、Farm & Charm、Create、Applied Energistics 2、Extended Crafting、Ars Nouveau、Kaleidoscope Cookery、Kaleidoscope Tavern、Avaritia、Fungal Infection: Spore、L_Ender's Cataclysm、Touhou Little Maid、Goety、Mystical Agriculture、Industrial Foregoing、Alloy Smelter、Mekanism、Draconic Evolution、Eidolon: Repraised、Ender IO、TACZ、Just Dire Things、Confluence: Otherworld、Lychee、OmniSequence: Transfinite 和 AE2 Lightning Tech。
+- 提供配方模组的专用编辑 UI 与导入器，包括 Iron's Spells、Ice and Fire、Farmer's Delight、Farm & Charm、Create、Applied Energistics 2、ExtendedAE、Extended Crafting、Ars Nouveau、Kaleidoscope Cookery、Kaleidoscope Tavern、Avaritia、Fungal Infection: Spore、L_Ender's Cataclysm、Touhou Little Maid、Goety、Mystical Agriculture、Industrial Foregoing、Alloy Smelter、Mekanism、Draconic Evolution、Eidolon: Repraised、Ender IO、TACZ、Just Dire Things、Confluence: Otherworld、Lychee、OmniSequence: Transfinite 和 AE2 Lightning Tech。
 
 ## AI 编辑与扩展
 
@@ -62,6 +62,8 @@ ViScriptRecipe 自带原版配方编辑器，并按模组是否安装动态注�
 | Farm & Charm | `farm_and_charm` | 支持 |
 | Create | `create` | 支持 |
 | Applied Energistics 2 | `ae2` | 支持 |
+| ExtendedAE | `extendedae` | 电路切片器、水晶装配器、水晶修复器；复用 JEI 分类与槽位布局 |
+| AdvancedAE | `advanced_ae` | 反应仓原生配方；复用 JEI 画布 |
 | OmniSequence: Transfinite（万象构序：超限） | `molecularmanipulator` | 物质构筑、研究、整机配方导入声明；NeoForge 2.0.12+ |
 | Neo ECO AE Extension | `neoecoae` | 冷却、集成工作站、大型集成工作站；原生 JEI 编辑画布；21.2.14+ |
 | Powah!（能源器） | `powah` | 充能合成；原生 JEI 六输入槽、产物及 FE 显示；NeoForge 6.2.10+ |
@@ -95,6 +97,10 @@ AE2 Lightning Tech 联动在安装 AE2、闪电科技 2.1.3+ 和 Thunderbolt Cor
 OmniSequence 联动在安装模组及其 AE2、ExtendedAE、AppliedEnhancements 等前置后自动启用。在“物质构筑井”工作站中，可编辑 `matter_fabrication`、`matter_research`、`matter_machine_import` 三类原生定义，支持导入、上传、增删改及普通/增量重载。构筑配方提供材料、可复用催化剂、产物和精确流体槽位，以及时间、AE 能耗和研究开关；AE 物品/流体资源通过属性栏编辑，数量使用 long 保存。研究可编辑前置与完成次数、解锁列表、所需模组、阶段、各深度并行数、材料倍率和独立材料费用。整机声明可编辑来源机器、序列化器、嵌套研究及物品/流体/资源路径映射。
 
 导入时保留复杂原料、多候选条件、物品/流体组件、第三方 AE 资源和自定义 AE 键映射；复杂原料需要明确“替换原料条件”后才会改成普通原料，第三方 AE 键映射目前保留原值。原生整机导入产生的运行时配方及多方块结构展示页不作为独立定义导入。相关定义及整机声明所引用来源配方的增量重载会重建原生 JEI 页面，以更新派生配方和研究提示。
+
+ExtendedAE 联动支持按 ID 导入、编辑和重载三种机器配方。水晶装配器可编辑 9 格物品材料和可选流体，水晶修复器可编辑修复前后的方块、燃料和成功率。物品和流体支持标签，导入时保留原有的复杂匹配条件。编辑画布复用 ExtendedAE 自带的 JEI 分类。
+
+AdvancedAE 联动覆盖反应仓配方 `advanced_ae:reaction`。可编辑 9 格物品材料、流体材料、物品或流体产物和每次反应的 FE 消耗。导入保留材料的复杂匹配条件，编辑画布复用 AdvancedAE 自带的 JEI 反应仓分类。
 
 联动模组及其前置直接在 `build.gradle` 中声明。
 

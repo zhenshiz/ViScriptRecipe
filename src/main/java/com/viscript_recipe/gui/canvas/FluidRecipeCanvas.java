@@ -6,6 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.viscript_recipe.data.*;
 import com.viscript_recipe.gui.editor.FluidDisplaySlot;
+import com.viscript_recipe.gui.editor.RecipeEditorUi;
 import com.viscript_recipe.gui.editor.SlotSelection;
 import com.viscript_recipe.gui.views.NavigationView;
 import com.viscript_recipe.gui.views.PropertiesView;
@@ -42,10 +43,11 @@ public abstract class FluidRecipeCanvas<D extends IVSRecipeData> extends RecipeC
             var ingredient = getSelectedFluidInput();
             var kind = ingredient.getKind();
             content.addChild(selector("viscript_recipe.config.create.fluid_ingredient.kind",
-                    List.of(FluidIngredientKind.values()), kind,
+                    kind == FluidIngredientKind.NATIVE ? List.of(FluidIngredientKind.values()) : List.of(FluidIngredientKind.FLUID, FluidIngredientKind.TAG), kind,
                     FluidIngredientKind::displayName, this::setSelectedFluidIngredientKind)
             );
-            if (kind == FluidIngredientKind.TAG) content.addChild(PropertiesView.createFluidTagConfigurator(ingredient,
+            if (kind == FluidIngredientKind.NATIVE) content.addChild(RecipeEditorUi.label(Component.literal(ingredient.getNativeJson())));
+            else if (kind == FluidIngredientKind.TAG) content.addChild(PropertiesView.createFluidTagConfigurator(ingredient,
                     tag -> setSelectedFluidInput(ingredient.setTag(tag.location())))
             );
             else content.addChild(PropertiesView.removeCountConfig(PropertiesView.createFluidStackConfigurator(
@@ -62,7 +64,12 @@ public abstract class FluidRecipeCanvas<D extends IVSRecipeData> extends RecipeC
 
     public void setSelectedFluidIngredientKind(FluidIngredientKind kind) {
         var ingredient = getSelectedFluidInput();
-        ingredient.setKind(kind);
+        if (ingredient.getKind() == kind) return;
+        if (ingredient.getKind() == FluidIngredientKind.NATIVE && kind == FluidIngredientKind.FLUID) {
+            var examples = ingredient.getFluidStacks();
+            ingredient.setFluid(examples.length == 0 ? FluidStack.EMPTY : examples[0]);
+        }
+        ingredient.setKind(kind).setNativeJson("");
         if (kind == FluidIngredientKind.TAG) {
             if (ingredient.getTag() == null) ingredient.setTag(ResourceLocation.fromNamespaceAndPath("c", "milk"));
             if (ingredient.getAmount() <= 0) ingredient.setAmount(1000);

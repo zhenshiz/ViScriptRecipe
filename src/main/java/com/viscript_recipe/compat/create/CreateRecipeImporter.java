@@ -24,9 +24,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.SingleFluidIngredient;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
-import net.neoforged.neoforge.fluids.crafting.TagFluidIngredient;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -157,7 +155,7 @@ public final class CreateRecipeImporter implements RecipeImportHandler {
         }
         if (recipe instanceof FillingRecipe filling) {
             data.setKind(CreateSequencedAssemblyStepKind.FILLING)
-                    .setFluidIngredient(importFluidIngredient(filling.getRequiredFluid()));
+                    .setFluidIngredient(FluidIngredientData.from(filling.getRequiredFluid()));
             return data;
         }
         throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_type", recipe.getTypeInfo().getId().toString());
@@ -182,27 +180,9 @@ public final class CreateRecipeImporter implements RecipeImportHandler {
         }
         var imported = new ArrayList<FluidIngredientData>();
         for (var ingredient : ingredients) {
-            imported.add(importFluidIngredient(ingredient));
+            imported.add(FluidIngredientData.from(ingredient));
         }
         return imported;
-    }
-
-    private static FluidIngredientData importFluidIngredient(SizedFluidIngredient ingredient) throws RecipeImportException {
-        if (ingredient == null || ingredient.ingredient().isEmpty() || ingredient.ingredient().hasNoFluids()) {
-            return FluidIngredientData.empty();
-        }
-        var fluidIngredient = ingredient.ingredient();
-        if (fluidIngredient instanceof TagFluidIngredient tag) {
-            return FluidIngredientData.tag(tag.tag().location()).setAmount(Math.max(1, ingredient.amount()));
-        }
-        if (fluidIngredient instanceof SingleFluidIngredient single) {
-            return FluidIngredientData.fluid(new FluidStack(single.fluid(), Math.max(1, ingredient.amount())));
-        }
-        var stacks = ingredient.getFluids();
-        if (fluidIngredient.isSimple() && stacks.length == 1) {
-            return FluidIngredientData.fluid(stacks[0].copyWithAmount(Math.max(1, ingredient.amount())));
-        }
-        throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_fluid_ingredient");
     }
 
     private static List<RecipeOutputData> importOutputs(List<ProcessingOutput> outputs, int max) throws RecipeImportException {

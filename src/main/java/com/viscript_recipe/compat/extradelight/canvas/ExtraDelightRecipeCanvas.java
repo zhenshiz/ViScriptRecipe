@@ -318,7 +318,7 @@ public final class ExtraDelightRecipeCanvas extends FluidRecipeCanvas<ExtraDelig
         if (index < getData().getFluidConditions().size() && !getData().getFluidConditions().get(index).isBlank())
             content.addChild(RecipeEditorUi.label(Component.translatable(key("complex_fluid"))));
         boolean tags = !(getData() instanceof ExtraDelightChillerRecipeData);
-        if (tags) content.addChild(selector(key("fluid_kind"), List.of(FluidIngredientKind.values()), ingredient.getKind(), FluidIngredientKind::displayName, this::setSelectedFluidIngredientKind));
+        if (tags) content.addChild(selector(key("fluid_kind"), List.of(FluidIngredientKind.FLUID, FluidIngredientKind.TAG), ingredient.getKind(), FluidIngredientKind::displayName, this::setSelectedFluidIngredientKind));
         if (tags && ingredient.getKind() == FluidIngredientKind.TAG) content.addChild(PropertiesView.createFluidTagConfigurator(ingredient, tag -> setSelectedFluidInput(ingredient.setTag(tag.location()))));
         else content.addChild(PropertiesView.removeCountConfig(PropertiesView.createFluidStackConfigurator(key("fluid"), ingredient::getFluid, stack -> setSelectedFluidInput(ingredient.setFluid(stack)))));
         content.addChild(intField(key("amount"), ingredient.getAmount(), 1, Integer.MAX_VALUE, value -> setSelectedFluidInput(ingredient.setAmount(value))));

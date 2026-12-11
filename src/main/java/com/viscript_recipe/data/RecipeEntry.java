@@ -10,6 +10,7 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Recipe;
 import org.jetbrains.annotations.NotNull;
@@ -22,6 +23,8 @@ import java.util.HashMap;
 @SuppressWarnings("unchecked")
 public class RecipeEntry implements ISkipDefaultedSerialize, IConfigurable {
     private final HashMap<Class<? extends IVSRecipeData>, IVSRecipeData> recipeData = new HashMap<>();
+
+    private NativeRecipeData nativeData;
 
     @Persisted
     private boolean enabled = true;
@@ -42,22 +45,28 @@ public class RecipeEntry implements ISkipDefaultedSerialize, IConfigurable {
     @Override
     public void deserializeNBT(HolderLookup.@NotNull Provider provider, @NotNull CompoundTag tag) {
         ISkipDefaultedSerialize.super.deserializeNBT(provider, tag);
+        nativeData = tag.contains(NativeRecipeData.DATA_NAME, Tag.TAG_COMPOUND) ? new NativeRecipeData() : null;
         getData().deserializeNBT(provider, tag);
     }
 
     public <T extends IVSRecipeData> Class<T> getDataClass() {
-        return (Class<T>) RecipeEditorTypes.require(getType()).dataClass();
+        return (Class<T>) (nativeData == null ? RecipeEditorTypes.require(getType()).dataClass() : NativeRecipeData.class);
     }
 
     public <T extends IVSRecipeData> T getData() {
+        if (nativeData != null) return (T) nativeData;
         var clazz = getDataClass();
         if (!recipeData.containsKey(clazz)) recipeData.put(clazz, RecipeEditorTypes.require(getType()).dataSupplier().get());
         return (T) recipeData.get(clazz);
     }
 
     public RecipeEntry setData(IVSRecipeData data) {
-        var dataClass = getDataClass();
-        if (data != null && data.getClass().equals(dataClass)) recipeData.put(dataClass, data);
+        if (data instanceof NativeRecipeData nativeRecipe) {
+            nativeData = nativeRecipe;
+        } else if (data != null && data.getClass().equals(RecipeEditorTypes.require(getType()).dataClass())) {
+            nativeData = null;
+            recipeData.put(data.getClass(), data);
+        }
         return this;
     }
 
@@ -70,6 +79,7 @@ public class RecipeEntry implements ISkipDefaultedSerialize, IConfigurable {
     }
 
     public RecipeEntry setType(ResourceLocation type) {
+        if (!getType().equals(type)) nativeData = null;
         this.type = type == null ? RecipeEditorTypes.CRAFTING_SHAPED : type;
         return this;
     }
@@ -81,7 +91,16 @@ public class RecipeEntry implements ISkipDefaultedSerialize, IConfigurable {
     public void applyDefaultData() {getData().applyDefaultData(getType());}
 
     public RecipeEntry copy() {
-        var provider = Platform.getFrozenRegistry();
+        return copy(Platform.getFrozenRegistry());
+    }
+
+    /**
+     * 在给定注册表上下文中复制工程条目及其全部配方数据。
+     *
+     * @param provider 条目引用的注册表
+     * @return 可独立修改的条目副本
+     */
+    public RecipeEntry copy(HolderLookup.Provider provider) {
         var copy = new RecipeEntry();
         copy.deserializeNBT(provider, serializeNBT(provider).copy());
         return copy;

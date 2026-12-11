@@ -21,8 +21,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.SingleFluidIngredient;
-import net.neoforged.neoforge.fluids.crafting.TagFluidIngredient;
 
 import java.util.ArrayList;
 
@@ -200,15 +198,7 @@ public final class MekanismRecipeImporter implements RecipeImportHandler {
     }
 
     private static FluidIngredientData importFluidInput(FluidStackIngredient input) throws RecipeImportException {
-        var sized = input.ingredient();
-        var amount = Math.max(1, sized.amount());
-        if (sized.ingredient() instanceof TagFluidIngredient tag) {
-            return FluidIngredientData.tag(tag.tag().location()).setAmount(amount);
-        }
-        if (sized.ingredient() instanceof SingleFluidIngredient single) {
-            return FluidIngredientData.fluid(new FluidStack(single.fluid(), amount)).setAmount(amount);
-        }
-        throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.mekanism_unsupported_fluid_ingredient");
+        return FluidIngredientData.from(input.ingredient());
     }
 
     private static MekanismChemicalIngredientData importChemicalInput(ChemicalStackIngredient input) throws RecipeImportException {

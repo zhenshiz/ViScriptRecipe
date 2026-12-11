@@ -2,6 +2,7 @@ package com.viscript_recipe.recipe;
 
 import com.viscript_recipe.Config;
 import com.viscript_recipe.ViScriptRecipe;
+import com.viscript_recipe.data.NativeRecipeData;
 import com.viscript_recipe.data.RecipeEntry;
 import com.viscript_recipe.data.RecipeEditorTypes;
 import net.neoforged.neoforge.common.conditions.ICondition;
@@ -165,7 +166,7 @@ public final class RecipeOverrideManager {
         boolean showcaseOnly = Config.SHOWCASE_ONLY_VISCRIPT_RECIPES.get();
         var recipes = showcaseOnly ? new LinkedHashMap<ResourceLocation, RecipeHolder<?>>() : new LinkedHashMap<>(base);
         var changesByFile = new TreeMap<String, Map<ResourceLocation, RecipeHolder<?>>>();
-        var managedRecipeTypes = new LinkedHashMap<ResourceLocation, ResourceLocation>();
+        var managedEntries = new LinkedHashMap<ResourceLocation, RecipeEntry>();
         var sourceEntries = new HashMap<ResourceLocation, Map<String, Integer>>();
 
         int entries = 0;
@@ -206,7 +207,7 @@ public final class RecipeOverrideManager {
             // 同一文件内的各条规则都匹配文件写入前的配方集合。
             changes.keySet().forEach(id -> {
                 recipes.remove(id);
-                managedRecipeTypes.remove(id);
+                managedEntries.remove(id);
             });
             for (int index = 0; index < file.getEntries().size(); index++) {
                 var entry = file.getEntries().get(index);
@@ -220,8 +221,9 @@ public final class RecipeOverrideManager {
                         loaded.relativePath(),
                         entry,
                         provider,
+                        reloadTags,
                         recipes,
-                        managedRecipeTypes,
+                        managedEntries,
                         changes
                 );
                 switch (entryResult) {
@@ -238,6 +240,13 @@ public final class RecipeOverrideManager {
 
         recipeManager.replaceRecipes(recipes.values());
         RecipeCompatibility.afterServerApply(recipeManager, resourceManager);
+        var managedRecipeTypes = new LinkedHashMap<ResourceLocation, ResourceLocation>();
+        var importSources = new IdentityHashMap<RecipeHolder<?>, RecipeEntry>();
+        managedEntries.forEach((id, entry) -> {
+            managedRecipeTypes.put(id, entry.getType());
+            importSources.put(recipes.get(id), entry);
+        });
+        state.importSources = importSources;
         lastAppliedRecipeTypes = managedRecipeTypes;
         state.changesByFile = changesByFile;
         sourceEntries.keySet().retainAll(managedRecipeTypes.keySet());
@@ -365,8 +374,9 @@ public final class RecipeOverrideManager {
             String source,
             RecipeEntry entry,
             HolderLookup.Provider provider,
+            @Nullable ICondition.IContext reloadTags,
             LinkedHashMap<ResourceLocation, RecipeHolder<?>> recipes,
-            LinkedHashMap<ResourceLocation, ResourceLocation> managedRecipeTypes,
+            Map<ResourceLocation, RecipeEntry> managedEntries,
             Map<ResourceLocation, RecipeHolder<?>> changes
     ) {
         if (entry.getRecipeId() == null) {
@@ -379,7 +389,8 @@ public final class RecipeOverrideManager {
             return ApplyEntryResult.SKIPPED;
         }
         try {
-            var recipe = entry.compile(provider);
+            var recipe = entry.getData() instanceof NativeRecipeData nativeData
+                    ? nativeData.compile(provider, reloadTags) : entry.compile(provider);
             if (recipe == null) {
                 ViScriptRecipe.LOGGER.warn("Recipe override {} compiled no recipe for {}", source, id);
                 return ApplyEntryResult.FAILED;
@@ -387,7 +398,7 @@ public final class RecipeOverrideManager {
             var holder = new RecipeHolder<>(id, recipe);
             recipes.put(id, holder);
             changes.put(id, holder);
-            managedRecipeTypes.put(id, entry.getType());
+            managedEntries.put(id, entry);
             return ApplyEntryResult.APPLIED;
         } catch (Exception | LinkageError e) {
             ViScriptRecipe.LOGGER.error("Failed to apply recipe override {} from {}", id, source, e);
@@ -430,6 +441,36 @@ public final class RecipeOverrideManager {
             var state = stateFor(manager);
             if (!state.jeiEditorButton) return Map.of();
             return Collections.unmodifiableMap(state.sourceEntries.getOrDefault(id, Map.of()));
+        }
+    }
+
+    /**
+     * 检查当前配方实例是否来自已生效的工程条目。
+     *
+     * @param manager 服务端配方管理器
+     * @param holder 当前加载的配方
+     * @return 能否从原工程数据导入
+     */
+    public static boolean hasImportSource(RecipeManager manager, RecipeHolder<?> holder) {
+        synchronized (LOCK) {
+            var state = MANAGER_STATES.get(manager);
+            return state != null && state.importSources.containsKey(holder);
+        }
+    }
+
+    /**
+     * 复制该配方当前生效的工程条目，保留共用一个游戏序列化器的工作站和编辑设置。
+     *
+     * @param manager 服务端配方管理器
+     * @param holder 当前加载的配方
+     * @param provider 工程数据引用的注册表
+     * @return 可独立编辑的条目，其他来源或已被替换的实例返回 {@code null}
+     */
+    public static @Nullable RecipeEntry copyImportSource(RecipeManager manager, RecipeHolder<?> holder, HolderLookup.Provider provider) {
+        synchronized (LOCK) {
+            var state = MANAGER_STATES.get(manager);
+            var entry = state == null ? null : state.importSources.get(holder);
+            return entry == null ? null : entry.copy(provider);
         }
     }
 
@@ -481,6 +522,7 @@ public final class RecipeOverrideManager {
     }
 
     private static final class ManagerState {
+        private Map<RecipeHolder<?>, RecipeEntry> importSources = Map.of();
         @Nullable
         private LinkedHashMap<ResourceLocation, RecipeHolder<?>> baseRecipes;
         private LinkedHashMap<ResourceLocation, ResourceLocation> managedRecipeTypes = new LinkedHashMap<>();

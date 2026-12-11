@@ -17,6 +17,8 @@ import net.minecraft.world.item.crafting.Recipe;
 @Accessors(chain = true)
 public class StonecuttingRecipeData implements IVSRecipeData {
     @Persisted
+    private String group = "";
+    @Persisted
     private Boolean showNotification = true;
     @Persisted
     private RecipeIngredient ingredient = RecipeIngredient.item(Items.STONE);
@@ -32,6 +34,6 @@ public class StonecuttingRecipeData implements IVSRecipeData {
         if (result.isEmpty()) {
             throw new IllegalArgumentException("Recipe result cannot be empty");
         }
-        return new ViscriptStonecutterRecipe("", compiledIngredient, result.copy(), showNotification);
+        return new ViscriptStonecutterRecipe(group, compiledIngredient, result.copy(), showNotification);
     }
 }

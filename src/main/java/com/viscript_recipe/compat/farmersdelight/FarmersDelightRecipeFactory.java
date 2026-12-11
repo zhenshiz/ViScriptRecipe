@@ -71,7 +71,7 @@ public final class FarmersDelightRecipeFactory {
         if (results.size() > CuttingBoardRecipe.MAX_RESULTS) {
             throw new IllegalArgumentException("Farmer's Delight cutting board recipe cannot have more than 4 results");
         }
-        return new CuttingBoardRecipe("", input, tool, results, sound(data));
+        return new CuttingBoardRecipe(data.getGroup(), input, tool, results, sound(data));
     }
 
     public static Ingredient compileItemAbilityIngredient(String itemAbility) {

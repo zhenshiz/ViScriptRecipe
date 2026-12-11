@@ -152,10 +152,14 @@ dependencies {
     implementation "maven.modrinth:ae2:${ae2_version}"
     runtimeOnly "maven.modrinth:guideme:${guideme_version}"
 //    runtimeOnly "curse.maven:ae2-jei-integration-1074338:${ae2_jei_integration_file}"
-    // AE2 附属：OmniSequence: Transfinite（万象构序：超限）及其前置。
+    // AE2 附属：ExtendedAE 配方兼容，也是 OmniSequence 的前置。
+    implementation "maven.modrinth:extended-ae:bC302UUP"
+    implementation "maven.modrinth:glodium:pfbmdJ3b"
+    // AE2 附属：AdvancedAE 自带 AE2AddonLib，编译时使用其公开坐标。
+    implementation "curse.maven:advancedae-1084104:8564177"
+    compileOnly("io.github.pedroksl:ae2addonlib:1.0.3-1.21.1") { transitive = false }
+    // AE2 附属：OmniSequence: Transfinite（万象构序：超限）及其余前置。
     implementation "curse.maven:omnisequence-transfinite-1624558:${omnisequence_file}"
-    runtimeOnly "maven.modrinth:extended-ae:bC302UUP"
-    runtimeOnly "maven.modrinth:glodium:pfbmdJ3b"
     runtimeOnly "curse.maven:applied-enhancements-1665696:9297305"
     // AE2 附属：闪电科技（AE2 Lightning Tech）及其前置 Thunderbolt Core。
     implementation "curse.maven:ae2-lightning-tech-1527395:${ae2_lightning_tech_file}"

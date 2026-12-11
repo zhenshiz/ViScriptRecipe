@@ -53,7 +53,7 @@ public final class ConfluenceRecipeFactory {
             if (!data.ingredient(2).isEmpty()) json.add("head", encodeIngredient(data.ingredient(2)));
         } else if (ConfluenceRecipeEditorTypes.COOKING_POT.equals(type)) {
             json.add("ingredients", encodeIngredients(data, 0, 4));
-            json.add("container", encodeIngredient(data.getContainer()));
+            if (!data.getContainer().isEmpty()) json.add("container", encodeIngredient(data.getContainer()));
             json.add("heat_source", encodeHeatSource(data.getHeatSource()));
             json.addProperty("cookingtime", Math.max(0, data.getCookingTime()));
         } else if (ConfluenceRecipeEditorTypes.HELLFORGE.equals(type)

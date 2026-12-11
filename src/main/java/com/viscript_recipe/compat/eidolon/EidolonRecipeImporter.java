@@ -110,8 +110,9 @@ public final class EidolonRecipeImporter implements RecipeImportHandler {
             });
         } else if (custom instanceof ComponentStackIngredient components) {
             components.getItems().forEach(stack -> data.getAlternatives().add(EidolonIngredientValueData.of(RecipeIngredient.item(stack.copyWithCount(1)))));
-        } else if (custom != null) throw unsupported();
-        else for (var value : ingredient.getValues()) {
+        } else if (custom != null) {
+            data.getAlternatives().add(EidolonIngredientValueData.of(RecipeImporter.importIngredient(ingredient)));
+        } else for (var value : ingredient.getValues()) {
             if (value instanceof Ingredient.ItemValue item) data.getAlternatives().add(EidolonIngredientValueData.of(RecipeIngredient.item(item.item().copyWithCount(1))));
             else if (value instanceof Ingredient.TagValue tag) data.getAlternatives().add(EidolonIngredientValueData.of(RecipeIngredient.tag(tag.tag().location())));
             else throw unsupported();

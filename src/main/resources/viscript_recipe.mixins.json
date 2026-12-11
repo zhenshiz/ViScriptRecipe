@@ -4,12 +4,14 @@
   "package": "com.viscript_recipe.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CucumberIngredientAccessor",
     "MysticalAgricultureAwakeningRecipeAccessor",
     "MysticalAgricultureInfusionRecipeAccessor",
     "RecipeManagerMixin",
     "JustDireGooRecipeCacheMixin",
     "JustDireFluidRecipeCacheMixin",
-    "ForbiddenArcanusClibanoCacheMixin"
+    "ForbiddenArcanusClibanoCacheMixin",
+    "AdvancedAeReactionChamberAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -40,5 +40,7 @@ public interface IModModule extends ILDLRegister<IModModule, Supplier<IModModule
 
     default void registerCategory(RecipeEditorCategory category) {RecipeEditorTypes.registerCategory(category);}
 
-    default void registerEditorType(RecipeEditorType editorType) {RecipeEditorTypes.register(editorType);}
+    default void registerEditorType(RecipeEditorType editorType) {
+        RecipeEditorTypes.register(editorType.importHandler() == null ? editorType.withImportHandler(importHandler()) : editorType);
+    }
 }

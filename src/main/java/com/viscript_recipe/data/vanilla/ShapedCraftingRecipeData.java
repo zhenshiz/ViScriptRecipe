@@ -24,6 +24,10 @@ import java.util.List;
 @Accessors(chain = true)
 public class ShapedCraftingRecipeData implements IVSRecipeData {
     @Persisted
+    private String group = "";
+    @Persisted
+    private CraftingBookCategory category = CraftingBookCategory.MISC;
+    @Persisted
     private Boolean showNotification = true;
     @Persisted
     private List<String> pattern = new ArrayList<>(List.of("A"));
@@ -54,8 +58,8 @@ public class ShapedCraftingRecipeData implements IVSRecipeData {
         }
         var compiledRemainders = remainders == null ? List.<CraftingRemainderRule>of() : remainders;
         if (compiledRemainders.stream().anyMatch(rule -> !rule.isDefault())) {
-            return new ViscriptShapedRecipe("", CraftingBookCategory.MISC, compiledPattern, result.copy(), showNotification, compiledRemainders);
+            return new ViscriptShapedRecipe(group, category, compiledPattern, result.copy(), showNotification, compiledRemainders);
         }
-        return new ShapedRecipe("", CraftingBookCategory.MISC, compiledPattern, result.copy(), showNotification);
+        return new ShapedRecipe(group, category, compiledPattern, result.copy(), showNotification);
     }
 }

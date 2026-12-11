@@ -64,7 +64,7 @@ public final class ConfluenceRecipeImporter implements RecipeImportHandler {
             return success(holder, ConfluenceRecipeEditorTypes.FLETCHING_TABLE, result(base().setIngredients(in), r, provider));
         }
         if (r instanceof CookingPotRecipe x) {
-            var d = result(base().setIngredients(importList(x.getIngredients())), r, provider).setContainer(RecipeImporter.importIngredient(x.getContainer()))
+            var d = result(base().setIngredients(importList(x.getIngredients())), r, provider).setContainer(importIngredient(x.getContainer()))
                     .setHeatSource(importHeat(x.getHeatSource())).setCookingTime(Math.max(0, x.getCookingTime()));
             return success(holder, ConfluenceRecipeEditorTypes.COOKING_POT, d);
         }

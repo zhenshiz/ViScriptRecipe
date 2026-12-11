@@ -5,6 +5,7 @@ import com.viscript_recipe.data.IngredientValueKind;
 import com.viscript_recipe.data.RecipeIngredient;
 import lombok.Getter;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 public class IngredientDisplaySlot extends ItemSlot {
     @Getter
@@ -14,37 +15,35 @@ public class IngredientDisplaySlot extends ItemSlot {
     private int tagDisplayTicks;
 
     public void setIngredient(RecipeIngredient ingredient) {
-        // setItem 必须触发通知；比较新旧物品可避免事件回调再次设置相同内容。
-        if (ingredient.getKind() == IngredientValueKind.ITEM && tagDisplayStacks.length > 0
-                && ItemStack.matches(tagDisplayStacks[tagDisplayIndex], ingredient.toStack())) return;
         this.ingredient = ingredient;
         setTagDisplayStacks(ingredient.getDisplayStacks());
     }
 
-    public void setTagDisplayStacks(ItemStack[] stacks) {
-        if (stacks == null || stacks.length == 0) {
-            clearTagDisplayStacks();
-            return;
+    @Override
+    public ItemSlot setValue(@Nullable ItemStack stack, boolean notify) {
+        if (notify && ingredient != null && ingredient.getKind() != IngredientValueKind.ITEM &&
+                ItemStack.matches(getValue(), stack == null ? ItemStack.EMPTY : stack)) {
+            // 玩家也可以用当前预览的物品替换整个条件，父控件会忽略相同物品的通知。
+            notifyListeners();
+            return this;
         }
-        var copies = new ItemStack[stacks.length];
-        for (int i = 0; i < stacks.length; i++) {
+        return super.setValue(stack, notify);
+    }
+
+    public void setTagDisplayStacks(ItemStack[] stacks) {
+        var copies = new ItemStack[stacks == null ? 0 : stacks.length];
+        for (int i = 0; i < copies.length; i++) {
             copies[i] = stacks[i] == null ? ItemStack.EMPTY : stacks[i].copy();
         }
         tagDisplayStacks = copies;
         tagDisplayIndex = 0;
         tagDisplayTicks = 0;
-        setItem(tagDisplayStacks[0], true);
+        // 预览可能为空或轮换，只有玩家替换材料时才应通知编辑器。
+        setItem(copies.length == 0 ? ItemStack.EMPTY : copies[0], false);
     }
 
     public void clearTagDisplayStacks() {
-        ingredient = RecipeIngredient.empty();
-        setItem(ItemStack.EMPTY, true);
-        if (tagDisplayStacks.length == 0) {
-            return;
-        }
-        tagDisplayStacks = new ItemStack[0];
-        tagDisplayIndex = 0;
-        tagDisplayTicks = 0;
+        setIngredient(RecipeIngredient.empty());
     }
 
     @Override
@@ -59,6 +58,6 @@ public class IngredientDisplaySlot extends ItemSlot {
         }
         tagDisplayTicks = 0;
         tagDisplayIndex = (tagDisplayIndex + 1) % tagDisplayStacks.length;
-        setItem(tagDisplayStacks[tagDisplayIndex], true);
+        setItem(tagDisplayStacks[tagDisplayIndex], false);
     }
 }

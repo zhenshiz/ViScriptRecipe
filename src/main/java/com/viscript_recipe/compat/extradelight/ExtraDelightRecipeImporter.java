@@ -102,10 +102,6 @@ public final class ExtraDelightRecipeImporter implements RecipeImportHandler {
             }
             case ShapedWithJarRecipe r -> {
                 type = "shaped_jar";
-                for (var ingredient : r.getIngredients()) {
-                    if (ingredient.isCustom() || ingredient.getValues().length > 1)
-                        throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_ingredient");
-                }
                 var pattern = RecipeImporter.importShapedPattern(r.getIngredients(), r.getWidth(), r.getHeight());
                 var fluids = new ArrayList<FluidStack>();
                 for (var f : Recipe.CODEC.encodeStart(ops, r).getOrThrow().getAsJsonObject().getAsJsonArray("fluids"))

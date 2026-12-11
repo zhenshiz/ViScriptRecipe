@@ -21,6 +21,8 @@ import java.util.List;
 @Accessors(chain = true)
 public class FarmerCuttingRecipeData implements IVSRecipeData {
     @Persisted
+    private String group = "";
+    @Persisted
     private RecipeIngredient input = RecipeIngredient.item(Items.BEEF);
     @Persisted
     private RecipeIngredient tool = RecipeIngredient.itemAbility("knife_dig");

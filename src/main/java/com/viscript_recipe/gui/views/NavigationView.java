@@ -18,6 +18,7 @@ import com.viscript_recipe.gui.canvas.RecipeCanvas;
 import com.viscript_recipe.gui.editor.RecipeEditorUi;
 import com.viscript_recipe.gui.editor.RecipeProject;
 import com.viscript_recipe.gui.editor.SlotSelection;
+import com.viscript_recipe.network.RecipeSourcePackets;
 import com.viscript_recipe.recipe.importer.RecipeImportResult;
 import com.viscript_recipe.recipe.importer.RecipeImporter;
 import dev.vfyjxf.taffy.style.AlignItems;
@@ -25,10 +26,11 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,6 +71,10 @@ public class NavigationView extends View {
         refresh();
     }
     private String importRecipeId = "";
+    private String pendingImport;
+    private String catalogRequest;
+    private final ArrayList<ImportCandidate> incomingCatalog = new ArrayList<>();
+    private volatile List<ImportCandidate> importCatalog = List.of();
     private static boolean showAllEntries = false;
 
     public static final String SLOT_SELECTION_CHANGED = "slot_selection_changed";
@@ -191,18 +197,24 @@ public class NavigationView extends View {
         if (recipeIdExists(recipeId)) {
             return RecipeImportResult.failure("viscript_recipe.editor.import_recipe.error.duplicate_id");
         }
-        var result = RecipeImporter.importRecipe(recipeId);
-        if (!result.successful() || result.entry() == null) {
-            return result;
+        return insertImported(RecipeImporter.importRecipe(recipeId));
+    }
+
+    private RecipeImportResult insertImported(RecipeImportResult result) {
+        if (!result.successful()) return result;
+        var importedIds = new HashSet<ResourceLocation>();
+        for (var entry : result.entries()) {
+            if (recipeIdExists(entry.getRecipeId()) || !importedIds.add(entry.getRecipeId())) {
+                return RecipeImportResult.failure("viscript_recipe.editor.import_recipe.error.duplicate_id");
+            }
         }
-        var entry = result.entry();
         var entries = getRecipeFile().getEntries();
         var insertIndex = selectedEntry == null ? entries.size() : entries.indexOf(selectedEntry) + 1;
         if (insertIndex <= 0 || insertIndex > entries.size()) {
             insertIndex = entries.size();
         }
-        entries.add(insertIndex, entry);
-        selectEntry(entry);
+        entries.addAll(insertIndex, result.entries());
+        selectEntry(result.entry());
         return result;
     }
 
@@ -416,7 +428,8 @@ public class NavigationView extends View {
         }).addChildren(
                 RecipeEditorUi.iconButton(Icons.ADD, "viscript_recipe.editor.add_recipe", event -> addEntry())
                         .layout(layout -> layout.flex(1).height(20)),
-                RecipeEditorUi.iconButton(Icons.IMPORT, "viscript_recipe.editor.import_recipe", event -> toggleImportPanel())
+                RecipeEditorUi.iconButton(Icons.IMPORT, "viscript_recipe.editor.import_recipe",
+                                event -> setImportPanelOpen(!importOpen))
                         .layout(layout -> layout.flex(1).height(20))
         );
     }
@@ -433,7 +446,8 @@ public class NavigationView extends View {
                 importRecipeSearch,
                 RecipeEditorUi.iconButton(Icons.CHECK, "viscript_recipe.editor.import_recipe.confirm", event -> submitImport())
                         .layout(layout -> layout.width(20).height(20)),
-                RecipeEditorUi.iconButton(Icons.CLOSE, "viscript_recipe.editor.import_recipe.cancel", event -> closeImportPanel())
+                RecipeEditorUi.iconButton(Icons.CLOSE, "viscript_recipe.editor.import_recipe.cancel",
+                                event -> setImportPanelOpen(false))
                         .layout(layout -> layout.width(20).height(20))
         );
 
@@ -472,23 +486,12 @@ public class NavigationView extends View {
 
             @Override
             public void search(String word, IResultHandler<ResourceLocation> searchHandler) {
-                var minecraft = Minecraft.getInstance();
-                if (minecraft.level == null) {
-                    return;
-                }
-                var normalized = normalizeSearch(word);
-                var accepted = 0;
-                var manager = minecraft.level.getRecipeManager();
-                var recipeIds = manager.getRecipes().stream()
-                        .filter(RecipeImporter::canImport)
-                        .map(RecipeHolder::id)
-                        .sorted(Comparator.comparing(ResourceLocation::toString))
-                        .toList();
-                for (var recipeId : recipeIds) {
-                    if (matchesRecipeId(recipeId, normalized)) {
-                        searchHandler.acceptResult(recipeId);
-                        accepted++;
-                        if (accepted >= MAX_RECIPE_ID_CANDIDATES) return;
+                var tokens = normalizeSearch(word).split("\\s+");
+                int accepted = 0;
+                for (var candidate : importCatalog) {
+                    if (candidate.matches(tokens)) {
+                        searchHandler.acceptResult(candidate.id());
+                        if (++accepted >= MAX_RECIPE_ID_CANDIDATES) return;
                     }
                 }
             }
@@ -511,22 +514,35 @@ public class NavigationView extends View {
         return search;
     }
 
-    private boolean matchesRecipeId(ResourceLocation recipeId, String normalizedWord) {
-        if (normalizedWord.isBlank()) {
-            return true;
-        }
-        var searchText = normalizeSearch(String.join(" ",
-                recipeId.toString(),
-                recipeId.getNamespace(),
-                recipeId.getPath(),
-                recipeTypeText(recipeId)
-        ));
-        for (var token : normalizedWord.split("\\s+")) {
-            if (!searchText.contains(token)) {
-                return false;
+    /**
+     * 将同一次请求的目录按配方 ID 排序后交给搜索线程。
+     *
+     * @param request 当前编辑视图的目录请求
+     * @param batch 以配方类型分组的标识列表
+     * @param complete 是否已收到最后一批标识
+     */
+    public void receiveCatalog(String request, CompoundTag batch, boolean complete) {
+        if (!request.equals(catalogRequest)) return;
+        for (var type : batch.getAllKeys()) {
+            for (var value : batch.getList(type, Tag.TAG_STRING)) {
+                var id = ResourceLocation.parse(value.getAsString());
+                incomingCatalog.add(new ImportCandidate(id, normalizeSearch(id + " " + type)));
             }
         }
-        return true;
+        if (complete) {
+            incomingCatalog.sort(Comparator.comparing(candidate -> candidate.id().toString()));
+            importCatalog = List.copyOf(incomingCatalog);
+            incomingCatalog.clear();
+            catalogRequest = null;
+            if (importRecipeSearch.isOpen()) importRecipeSearch.onSearchWordChanged(importRecipeSearch.textField.getRawText());
+        }
+    }
+
+    private record ImportCandidate(ResourceLocation id, String searchText) {
+        boolean matches(String[] words) {
+            for (var word : words) if (!searchText.contains(word)) return false;
+            return true;
+        }
     }
 
     private UIElement createRecipeIdCandidate(ResourceLocation recipeId) {
@@ -548,37 +564,21 @@ public class NavigationView extends View {
         }).setOverflowVisible(false);
     }
 
-    private String recipeTypeText(ResourceLocation recipeId) {
-        var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return "";
+    private void setImportPanelOpen(boolean open) {
+        // 搜索候选浮层挂在编辑器根节点，收起面板时要单独关闭。
+        if (!open && importRecipeSearch.isOpen()) {
+            importRecipeSearch.hide();
         }
-        return minecraft.level.getRecipeManager().byKey(recipeId)
-                .map(holder -> {
-                    var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType());
-                    var serializerId = BuiltInRegistries.RECIPE_SERIALIZER.getKey(holder.value().getSerializer());
-                    if (typeId == null) {
-                        return serializerId == null ? "" : serializerId.toString();
-                    }
-                    if (serializerId == null || serializerId.equals(typeId)) {
-                        return typeId.toString();
-                    }
-                    return typeId + " / " + serializerId;
-                })
-                .orElse("");
-    }
-
-    private void toggleImportPanel() {
-        importOpen = !importOpen;
-        importPanel.setDisplay(importOpen);
-        if (importOpen && (importRecipeId == null || importRecipeId.isBlank())) {
+        importOpen = open;
+        pendingImport = null;
+        incomingCatalog.clear();
+        importCatalog = List.of();
+        catalogRequest = open ? UUID.randomUUID().toString() : null;
+        if (open) RecipeSourcePackets.requestCatalog(catalogRequest);
+        importPanel.setDisplay(open);
+        if (open && (importRecipeId == null || importRecipeId.isBlank())) {
             setImportStatus(Component.translatable("viscript_recipe.editor.import_recipe.hint"), ColorPattern.LIGHT_GRAY.color);
         }
-    }
-
-    private void closeImportPanel() {
-        importOpen = false;
-        importPanel.setDisplay(false);
     }
 
     private void submitImport() {
@@ -589,7 +589,35 @@ public class NavigationView extends View {
             setImportStatus(Component.translatable("viscript_recipe.editor.import_recipe.error.invalid_id"), ColorPattern.RED.color);
             return;
         }
-        var result = importRecipe(recipeId);
+        if (recipeIdExists(recipeId)) {
+            setImportStatus(Component.translatable("viscript_recipe.editor.import_recipe.error.duplicate_id"), ColorPattern.RED.color);
+            return;
+        }
+        pendingImport = UUID.randomUUID().toString();
+        setImportStatus(Component.translatable("viscript_recipe.editor.import_recipe.loading"), ColorPattern.LIGHT_GRAY.color);
+        RecipeSourcePackets.requestImport(recipeId, pendingImport);
+    }
+
+    /**
+     * 将服务端导入的全部条目插入发起请求的工程。
+     *
+     * @param request 导入请求标识
+     * @param encoded 服务端序列化的配方条目
+     * @param message 导入结果说明
+     */
+    public void finishImport(String request, ListTag encoded, Component message) {
+        if (!request.equals(pendingImport) || aiPreviewing) return;
+        pendingImport = null;
+        var imported = new ArrayList<RecipeEntry>();
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        for (int i = 0; i < encoded.size(); i++) {
+            var entry = new RecipeEntry();
+            entry.deserializeNBT(level.registryAccess(), encoded.getCompound(i));
+            imported.add(entry);
+        }
+        var result = imported.isEmpty() ? RecipeImportResult.failure(message)
+                : insertImported(RecipeImportResult.success(imported, message));
         setImportStatus(result.message(), result.successful() ? ColorPattern.GREEN.color : ColorPattern.RED.color);
         if (result.successful()) {
             importRecipeId = "";

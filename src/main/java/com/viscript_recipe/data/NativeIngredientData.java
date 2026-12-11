@@ -34,8 +34,21 @@ public final class NativeIngredientData implements ISkipDefaultedSerialize {
         var data = new NativeIngredientData();
         if (ingredient.isEmpty()) return data;
         if (!ingredient.isCustom() && ingredient.getValues().length == 1) data.value = RecipeImporter.importIngredient(ingredient);
-        else data.customJson = Ingredient.CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, provider), ingredient).getOrThrow().toString();
+        else data.customJson = encode(ingredient, provider);
         return data;
+    }
+
+    /**
+     * 使用原料注册的编解码器保存全部匹配条件。
+     *
+     * @param ingredient 要保存的材料
+     * @param provider 材料引用的注册表
+     * @return 可由原料编解码器读取的 JSON
+     * @throws RecipeImportException 注册的编解码器无法写出此材料时抛出
+     */
+    public static String encode(Ingredient ingredient, HolderLookup.Provider provider) throws RecipeImportException {
+        return Ingredient.CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, provider), ingredient)
+                .getOrThrow(error -> new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_ingredient")).toString();
     }
 
     /**
@@ -56,7 +69,10 @@ public final class NativeIngredientData implements ISkipDefaultedSerialize {
      * @throws IllegalStateException 保存的复杂材料无法解码时抛出
      */
     public Ingredient compile(HolderLookup.Provider provider) {
-        return customJson.isBlank() ? value.compile() : Ingredient.CODEC.parse(
-                RegistryOps.create(JsonOps.INSTANCE, provider), JsonParser.parseString(customJson)).getOrThrow();
+        return customJson.isBlank() ? value.compile() : decode(customJson, provider);
+    }
+
+    static Ingredient decode(String json, HolderLookup.Provider provider) {
+        return Ingredient.CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, provider), JsonParser.parseString(json)).getOrThrow();
     }
 }

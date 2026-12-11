@@ -2,7 +2,6 @@ package com.viscript_recipe.compat.farm_and_charm;
 
 import com.viscript_recipe.compat.farm_and_charm.data.FarmCharmIngredientData;
 import com.viscript_recipe.compat.farm_and_charm.data.FarmCharmRecipeData;
-import com.viscript_recipe.data.RecipeIngredient;
 import com.viscript_recipe.recipe.importer.RecipeImportException;
 import com.viscript_recipe.recipe.importer.RecipeImportHandler;
 import com.viscript_recipe.recipe.importer.RecipeImportResult;
@@ -51,21 +50,13 @@ public final class FarmCharmRecipeImporter implements RecipeImportHandler {
     }
 
     /**
-     * 保留普通材料的所有物品或标签候选，供使用相同材料格式的工作站导入。
+     * 导入工作站的物品、标签及自定义材料条件。
      *
      * @param ingredient 原生材料条件
      * @return 包含全部候选项的可编辑材料
-     * @throws RecipeImportException 材料使用不支持的自定义匹配条件时抛出
+     * @throws RecipeImportException 材料条件无法编码时抛出
      */
     public static FarmCharmIngredientData importIngredient(Ingredient ingredient) throws RecipeImportException {
-        var data = new FarmCharmIngredientData();
-        if (ingredient.isEmpty()) return data;
-        if (ingredient.isCustom()) throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_ingredient");
-        for (var value : ingredient.getValues()) {
-            if (value instanceof Ingredient.ItemValue item) data.getAlternatives().add(RecipeIngredient.item(item.item().copy()));
-            else if (value instanceof Ingredient.TagValue tag) data.getAlternatives().add(RecipeIngredient.tag(tag.tag().location()));
-            else throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.unsupported_ingredient");
-        }
-        return data;
+        return new FarmCharmIngredientData().setAlternatives(RecipeImporter.importAlternatives(ingredient));
     }
 }

@@ -23,6 +23,10 @@ import java.util.List;
 @Accessors(chain = true)
 public class ShapelessCraftingRecipeData implements IVSRecipeData {
     @Persisted
+    private String group = "";
+    @Persisted
+    private CraftingBookCategory category = CraftingBookCategory.MISC;
+    @Persisted
     private Boolean showNotification = true;
     @Persisted
     private List<RecipeIngredient> ingredients = new ArrayList<>(List.of(
@@ -52,6 +56,6 @@ public class ShapelessCraftingRecipeData implements IVSRecipeData {
         if (result.isEmpty()) {
             throw new IllegalArgumentException("Recipe result cannot be empty");
         }
-        return new ViscriptShapelessRecipe("", CraftingBookCategory.MISC, result.copy(), compiledIngredients, showNotification);
+        return new ViscriptShapelessRecipe(group, category, result.copy(), compiledIngredients, showNotification);
     }
 }

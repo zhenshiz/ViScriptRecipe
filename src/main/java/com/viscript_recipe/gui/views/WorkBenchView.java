@@ -12,6 +12,8 @@ import com.viscript_recipe.data.RecipeEditorCategory;
 import com.viscript_recipe.data.RecipeEditorTypes;
 import com.viscript_recipe.data.RecipeEntry;
 import com.viscript_recipe.gui.canvas.MissingRecipeCanvas;
+import com.viscript_recipe.gui.canvas.NativeRecipeCanvas;
+import com.viscript_recipe.data.NativeRecipeData;
 import com.viscript_recipe.gui.canvas.RecipeCanvas;
 import com.viscript_recipe.gui.editor.RecipeEditorUi;
 import dev.vfyjxf.taffy.style.AlignContent;
@@ -96,7 +98,8 @@ public class WorkBenchView extends View {
         updateStatus();
         var entry = getSelectedEntry();
         if (entry == null) { canvas = null; return; }
-        canvas = RecipeEditorTypes.require(entry.getType()).canvasSupplier().apply(navigationView, entry);
+        canvas = entry.getData() instanceof NativeRecipeData ? new NativeRecipeCanvas(navigationView, entry)
+                : RecipeEditorTypes.require(entry.getType()).canvasSupplier().apply(navigationView, entry);
         if (canvas instanceof MissingRecipeCanvas)
             titleLabel.setText(Component.translatable("viscript_recipe.editor.category.unknown", entry.getType().toString()));
         canvas.initVisualState();

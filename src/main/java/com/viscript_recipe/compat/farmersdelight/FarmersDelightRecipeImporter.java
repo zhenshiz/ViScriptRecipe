@@ -74,6 +74,7 @@ public final class FarmersDelightRecipeImporter implements RecipeImportHandler {
                 .map(BuiltInRegistries.SOUND_EVENT::getKey)
                 .orElse(ResourceLocation.withDefaultNamespace("item.axe.strip"));
         var data = new FarmerCuttingRecipeData()
+                .setGroup(recipe.getGroup())
                 .setInput(RecipeImporter.importIngredient(ingredients.getFirst()))
                 .setTool(importTool(recipe.getTool()))
                 .setResults(results)

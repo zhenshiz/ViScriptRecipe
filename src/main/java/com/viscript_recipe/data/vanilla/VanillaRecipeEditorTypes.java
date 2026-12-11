@@ -2,6 +2,8 @@ package com.viscript_recipe.data.vanilla;
 
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegister;
 import com.viscript_recipe.IModModule;
+import com.viscript_recipe.data.NativeRecipeData;
+import com.viscript_recipe.gui.canvas.NativeRecipeCanvas;
 import com.viscript_recipe.data.RecipeEditorCategory;
 import com.viscript_recipe.data.RecipeEditorType;
 import com.viscript_recipe.gui.canvas.vanilla.*;
@@ -34,6 +36,10 @@ public final class VanillaRecipeEditorTypes implements IModModule {
     public void registerEditorTypes() {
         registerCategories();
         registerTypes();
+        registerCategory(new RecipeEditorCategory(NativeRecipeData.ID, "viscript_recipe.editor.native_recipe",
+                "viscript_recipe", NativeRecipeData.ID));
+        registerEditorType(RecipeEditorType.of(NativeRecipeData.ID, NativeRecipeData.ID, "viscript_recipe.editor.native_recipe",
+                NativeRecipeData.class, NativeRecipeCanvas.class));
     }
 
     @Override
