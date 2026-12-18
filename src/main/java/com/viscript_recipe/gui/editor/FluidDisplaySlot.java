@@ -2,6 +2,7 @@ package com.viscript_recipe.gui.editor;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.viscript_recipe.data.FluidIngredientData;
+import com.viscript_recipe.data.FluidIngredientKind;
 import lombok.Getter;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -15,6 +16,9 @@ public class FluidDisplaySlot extends FluidSlot {
     private int tagDisplayTicks;
 
     public void setFluidIngredient(FluidIngredientData ingredient) {
+        //类似于IngredientDisplaySlot.setIngredient，防止事件重复设置
+        if (!ingredient.isEmpty() && ingredient.getKind() == FluidIngredientKind.FLUID && tagDisplayStacks.length > 0
+                && ingredient.getFluidStacks()[0].isFluidStackIdentical(tagDisplayStacks[tagDisplayIndex])) return;
         this.ingredient = ingredient;
         setTagDisplayStacks(ingredient.getFluidStacks());
     }

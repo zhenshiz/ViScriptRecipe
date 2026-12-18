@@ -1,7 +1,6 @@
 package com.viscript_recipe.recipe.importer;
 
 import com.viscript_lib.util.item.ItemUtil;
-import com.viscript_recipe.compat.create.data.CreateMechanicalCraftingRecipeData;
 import com.viscript_recipe.data.*;
 import com.viscript_recipe.data.vanilla.*;
 import net.minecraft.client.Minecraft;
@@ -68,8 +67,7 @@ public final class RecipeImporter {
         if (minecraft.level == null) {
             return RecipeImportResult.failure("viscript_recipe.editor.import_recipe.error.no_world");
         }
-        return minecraft.level.getRecipeManager()
-                .byKey(recipeId)
+        return minecraft.level.getRecipeManager().byKey(recipeId)
                 .map(holder -> importHolder(holder, minecraft.level.registryAccess()))
                 .orElseGet(() -> RecipeImportResult.failure("viscript_recipe.editor.import_recipe.error.not_found", recipeId.toString()));
     }
@@ -206,21 +204,6 @@ public final class RecipeImporter {
                 .setAddition(importIngredient(recipe.addition))
                 .setResult(copyStack(recipe.result));
         return baseEntry(id, RecipeEditorTypes.SMITHING_TRANSFORM).setData(data);
-    }
-
-    public static RecipeEntry importMechanicalCrafting(ResourceLocation id, ShapedRecipe recipe, boolean acceptMirrored, HolderLookup.Provider provider) throws RecipeImportException {
-        if (recipe.getWidth() > CreateMechanicalCraftingRecipeData.maxSize() || recipe.getHeight() > CreateMechanicalCraftingRecipeData.maxSize()) {
-            throw new RecipeImportException("viscript_recipe.editor.import_recipe.error.shaped_too_large", recipe.getWidth(), recipe.getHeight());
-        }
-        var shapedPattern = importShapedPattern(recipe.getIngredients(), recipe.getWidth(), recipe.getHeight());
-        var data = new CreateMechanicalCraftingRecipeData()
-                .setWidth(recipe.getWidth())
-                .setHeight(recipe.getHeight())
-                .setAcceptMirrored(acceptMirrored)
-                .setPattern(shapedPattern.pattern())
-                .setKey(shapedPattern.key())
-                .setResult(copyResult(recipe, provider));
-        return baseEntry(id, RecipeEditorTypes.CREATE_MECHANICAL_CRAFTING).setData(data);
     }
 
     public static ImportedShapedPattern importShapedPattern(List<Ingredient> ingredients, int width, int height) throws RecipeImportException {

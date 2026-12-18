@@ -5,7 +5,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.mojang.logging.LogUtils;
 import com.viscript_recipe.client.RecipeDeltaClientEvents;
+import com.viscript_recipe.compat.jei.RecipeDeltaJeiBridge;
 import com.viscript_recipe.gui.editor.RecipeEditor;
+import com.viscript_recipe.recipe.RecipeCompatibility;
 import com.viscript_recipe.recipe.RecipeDeltaServerEvents;
 import com.viscript_recipe.recipe.importer.RecipeImporter;
 import net.minecraft.client.Minecraft;
@@ -33,9 +35,12 @@ public class ViScriptRecipe {
         });
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.CONFIG_SPEC, Config.CONFIG_FILE_NAME);
         if (isClient()) RecipeDeltaClientEvents.register();
+        var recipeCompatibility = new RecipeCompatibility.Registration();
         for (var holder : IModModule.MODULES) {
             var module = holder.value().get();
             module.registerEditorTypes();
+            module.registerRecipeCompatibility(recipeCompatibility);
+            if (isClient()) RecipeDeltaJeiBridge.registerCompatibility(module);
             RecipeImporter.HANDLERS.add(module.importHandler());
         }
     }

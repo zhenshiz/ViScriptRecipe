@@ -2,10 +2,6 @@ package com.viscript_recipe.recipe;
 
 import com.viscript_recipe.Config;
 import com.viscript_recipe.ViScriptRecipe;
-import com.viscript_recipe.compat.create.CreateRecipeEditorTypes;
-import com.viscript_recipe.compat.create.CreateRecipeRuntimeSupport;
-import com.viscript_recipe.compat.create.data.CreateProcessingKind;
-import com.viscript_recipe.compat.lychee.LycheeRecipeRuntimeSupport;
 import com.viscript_recipe.data.RecipeEditorTypes;
 import com.viscript_recipe.data.RecipeEntry;
 import com.viscript_recipe.data.RecipeOperation;
@@ -55,7 +51,7 @@ public final class RecipeOverrideManager {
                 state.baseRecipes = snapshot(recipeManager.getRecipes());
             }
             var result = applyOverrides(recipeManager, provider, state, resourceManager);
-            if (ViScriptRecipe.isModLoaded("lychee")) LycheeRecipeRuntimeSupport.refreshCaches(recipeManager);
+            RecipeCompatibility.afterServerReload(recipeManager);
             return result;
         }
     }
@@ -80,7 +76,7 @@ public final class RecipeOverrideManager {
             var oldShowcaseOnly = state.showcaseOnly;
             var baseRevision = state.revision;
             var result = applyOverrides(recipeManager, provider, state, resourceManager);
-            if (ViScriptRecipe.isModLoaded("lychee")) LycheeRecipeRuntimeSupport.refreshCaches(recipeManager);
+            RecipeCompatibility.afterServerReload(recipeManager);
 
             RecipeDeltaSnapshot delta;
             try {
@@ -194,7 +190,7 @@ public final class RecipeOverrideManager {
         }
 
         recipeManager.replaceRecipes(recipes.values());
-        invalidateCompatRecipeCaches(resourceManager);
+        RecipeCompatibility.afterServerApply(recipeManager, resourceManager);
         lastAppliedRecipeTypes = appliedRecipeTypes;
         state.managedRecipeTypes = managedRecipeTypes;
         state.recipeTypeHints = buildRecipeTypeHints(base, recipes, managedRecipeTypes.keySet());
@@ -226,12 +222,6 @@ public final class RecipeOverrideManager {
             );
         }
         return lastResult;
-    }
-
-    private static void invalidateCompatRecipeCaches(@Nullable ResourceManager resourceManager) {
-        if (ViScriptRecipe.isModLoaded(CreateRecipeEditorTypes.MOD_ID)) {
-            CreateRecipeRuntimeSupport.invalidateRecipeCaches(resourceManager);
-        }
     }
 
     private static LinkedHashMap<ResourceLocation, Recipe<?>> snapshot(Collection<Recipe<?>> recipes) {
@@ -359,7 +349,7 @@ public final class RecipeOverrideManager {
             boolean showcaseOnly
     ) {
         var removed = false;
-        for (var recipeId : removableRecipeIds(id, entry)) {
+        for (var recipeId : RecipeCompatibility.removalIds(entry.getType(), id)) {
             managedRecipeTypes.put(recipeId, entry.getType());
             removed |= recipes.remove(recipeId) != null;
         }
@@ -395,25 +385,6 @@ public final class RecipeOverrideManager {
         appliedRecipeTypes.put(recipe.getId(), entry.getType());
         managedRecipeTypes.put(recipe.getId(), entry.getType());
         return ApplyEntryResult.APPLIED;
-    }
-
-    private static List<ResourceLocation> removableRecipeIds(ResourceLocation id, RecipeEntry entry) {
-        var createKind = CreateProcessingKind.byType(entry.getType()).orElse(null);
-        if (createKind != CreateProcessingKind.BLOCK_CUTTING) {
-            return List.of(id);
-        }
-        var ids = new ArrayList<ResourceLocation>();
-        for (int i = 0; i < createKind.maxItemOutputs(); i++) {
-            ids.add(derivedRecipeId(id, i));
-        }
-        return ids;
-    }
-
-    private static ResourceLocation derivedRecipeId(ResourceLocation baseId, int index) {
-        if (index <= 0) {
-            return baseId;
-        }
-        return new ResourceLocation(baseId.getNamespace(), baseId.getPath() + "_output_" + (index + 1));
     }
 
     private enum ApplyEntryResult {

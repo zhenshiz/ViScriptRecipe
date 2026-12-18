@@ -148,6 +148,8 @@ public abstract class FluidRecipeCanvas<D extends IVSRecipeData> extends RecipeC
 
     public FluidDisplaySlot configureFluidInputSlot(int index) {
         var slot = fluidInputSlots[index];
+        slot.registerValueListener(stack -> // 加这个事件是为了能够把xei拖拽过来的流体变成原料
+                setVisualFluidInput(index, FluidIngredientData.fluid(stack)));
         slot.addEventListener(UIEvents.MOUSE_DOWN, event -> {
             if (event.button == 1) {
                 setVisualFluidInput(index, FluidIngredientData.empty());
